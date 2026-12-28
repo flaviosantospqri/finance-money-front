@@ -620,6 +620,7 @@ button { color: inherit; }
 .forecast-status.partial, .forecast-status.overdue { color: var(--amber); background: var(--amber-soft); }
 .theme-dark .forecast-status.partial, .theme-dark .forecast-status.overdue { background: var(--amber-dark-soft); }
 .forecast-divergence { display: block; margin-top: 4px; color: var(--red); font-size: 11px; }
+.forecast-retained-label { display: block; margin-top: 4px; color: var(--text-soft); font-size: 10px; }
 .forecast-row-actions { display: flex; align-items: center; gap: 2px; }
 .forecast-row-actions .danger-icon { color: var(--red); }
 .forecast-row-actions .forecast-retain-action.is-retained { color: var(--red); opacity: 1; }

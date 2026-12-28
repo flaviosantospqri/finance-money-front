@@ -158,6 +158,11 @@ export function ForecastTable({
                             Acima do previsto
                           </small>
                         )}
+                        {item.retained && (
+                          <small className="forecast-retained-label">
+                            {item.hasReconciliation ? 'Retido na fonte; conciliação mantida' : 'Retido na fonte'}
+                          </small>
+                        )}
                       </td>
                     </>
                   ) : mode === 'all' ? (
@@ -199,6 +204,7 @@ export function ForecastTable({
                       <td className="forecast-table-status">
                         <span className={`forecast-status ${item.status}`}>{statusLabel[item.status]}</span>
                         {item.divergence && <small className="forecast-divergence">Acima do previsto</small>}
+                        {item.retained && <small className="forecast-retained-label">{item.hasReconciliation ? 'Retido na fonte; conciliação mantida' : 'Retido na fonte'}</small>}
                       </td>
                     </>
                   ) : (
@@ -235,6 +241,11 @@ export function ForecastTable({
                             Acima do previsto
                           </small>
                         )}
+                        {item.retained && (
+                          <small className="forecast-retained-label">
+                            {item.hasReconciliation ? 'Retido na fonte; conciliação mantida' : 'Retido na fonte'}
+                          </small>
+                        )}
                       </td>
                     </>
                   )}
@@ -268,23 +279,25 @@ export function ForecastTable({
                       </button>
                       {item.kind === 'expense' && (() => {
                         const isRetaining = retainingId === item.id;
-                        const isUnavailable = !item.retained && (item.hasReconciliation || item.status === 'cancelled' || (item.status !== 'pending' && item.status !== 'overdue' && !(item.closed && item.dueDate < currentDate())));
+                        const isUnavailable = !item.retained && (item.status === 'cancelled' || (item.closed && item.dueDate >= currentDate()) || (item.status !== 'pending' && item.status !== 'overdue' && !(item.closed && item.dueDate < currentDate()) && !item.hasReconciliation));
                         const title = item.retained
-                          ? 'Desfazer retenção: a previsão voltará a contar como despesa pendente ou atrasada.'
+                          ? item.hasReconciliation
+                            ? 'Desfazer retenção na fonte. A conciliação existente será mantida.'
+                            : 'Desfazer retenção: a previsão voltará a contar como despesa pendente ou atrasada.'
                           : item.hasReconciliation
-                            ? 'Este lançamento já possui conciliação e não pode ser retido. Remova as conciliações antes de tentar novamente.'
+                            ? 'Reter na fonte: indicar que o saldo conciliado foi retido e usado para outras finalidades. A conciliação será mantida.'
                             : item.status === 'cancelled'
                               ? 'Este lançamento está encerrado ou cancelado e não pode ser retido.'
                               : 'Reter na fonte: marcar como realizado sem criar uma saída no Livro Caixa; o valor permanece no caixa.';
                         return <button
-                          className={`icon-button forecast-retain-action${item.retained ? ' is-retained' : ''}${!item.retained && (item.hasReconciliation || item.closed || item.status === 'cancelled') ? ' is-unavailable' : ''}`}
+                          className={`icon-button forecast-retain-action${item.retained ? ' is-retained' : ''}${!item.retained && isUnavailable ? ' is-unavailable' : ''}`}
                           title={title}
                           aria-label={title}
                           aria-busy={isRetaining}
                           disabled={isUnavailable || isRetaining}
                           onClick={() => onRetain(item)}
                         >
-                          {isRetaining ? <span className="loading-spinner" /> : <Icon name={item.retained ? 'unlock' : item.hasReconciliation ? 'lock-x' : 'lock'} size={15} />}
+                          {isRetaining ? <span className="loading-spinner" /> : <Icon name={item.retained ? 'unlock' : 'lock'} size={15} />}
                         </button>;
                       })()}
                       <button
