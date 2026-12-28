@@ -7,6 +7,11 @@ import type {
 import { formatCurrencyDecimal } from '../../lib/formatters';
 import { allocatedAmount, statusLabel } from './forecastUtils';
 
+function currentDate() {
+  const date = new Date();
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')}`;
+}
+
 export function ForecastTable({
   title,
   description,
@@ -263,12 +268,12 @@ export function ForecastTable({
                       </button>
                       {item.kind === 'expense' && (() => {
                         const isRetaining = retainingId === item.id;
-                        const isUnavailable = !item.retained && (item.hasReconciliation || item.closed || item.status === 'cancelled' || (item.status !== 'pending' && item.status !== 'overdue'));
+                        const isUnavailable = !item.retained && (item.hasReconciliation || item.status === 'cancelled' || (item.status !== 'pending' && item.status !== 'overdue' && !(item.closed && item.dueDate < currentDate())));
                         const title = item.retained
                           ? 'Desfazer retenção: a previsão voltará a contar como despesa pendente ou atrasada.'
                           : item.hasReconciliation
                             ? 'Este lançamento já possui conciliação e não pode ser retido. Remova as conciliações antes de tentar novamente.'
-                            : item.closed || item.status === 'cancelled'
+                            : item.status === 'cancelled'
                               ? 'Este lançamento está encerrado ou cancelado e não pode ser retido.'
                               : 'Reter na fonte: marcar como realizado sem criar uma saída no Livro Caixa; o valor permanece no caixa.';
                         return <button
