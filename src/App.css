@@ -849,11 +849,11 @@ button { color: inherit; }
   .dashboard-actions > button { flex: 1; justify-content: center; }
   .dashboard-state { flex-direction: column; }
   .investment-evolution-charts { grid-template-columns: 1fr; }
-  .investment-evolution-toolbar { flex-wrap: nowrap; justify-content: flex-start; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
-  .investment-evolution-toolbar > label:not(.investment-evolution-period-toggle) { flex: 0 0 190px; }
-  .investment-evolution-toolbar > label.investment-evolution-period-toggle { flex: 0 0 auto; white-space: nowrap; }
+  .investment-evolution-toolbar { flex-wrap: wrap; justify-content: flex-start; overflow: visible; }
+  .investment-evolution-toolbar > label:not(.investment-evolution-period-toggle) { flex: 1 1 150px; min-width: 0; }
+  .investment-evolution-toolbar > label.investment-evolution-period-toggle { flex: 1 1 100%; white-space: normal; }
   .investment-evolution-toolbar select { width: 100%; min-width: 0; }
-  .investment-evolution-toolbar .secondary-button { flex: 0 0 auto; margin-left: 0; white-space: nowrap; }
+  .investment-evolution-toolbar .secondary-button { flex: 1 1 100%; margin-left: 0; justify-content: center; white-space: nowrap; }
   .investment-evolution-chart-area { height: 230px; }
   .investment-evolution-history .cash-book-table-heading { align-items: flex-start; gap: 8px; }
   .investment-evolution-history-actions { width: 100%; flex-wrap: wrap; justify-content: space-between; }
