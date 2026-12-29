@@ -18,6 +18,7 @@ import { FinancialClosingsPage } from './pages/financial-closings/FinancialClosi
 import { ReportsPage } from './pages/reports/ReportsPage';
 import { ReportEmissionPage } from './pages/reports/ReportEmissionPage';
 import { ComparisonCreatePage } from './pages/reports/ComparisonCreatePage';
+import { ReportsHistoryPage } from './pages/reports/ReportsHistoryPage';
 import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { demoTransactions } from './data/demoTransactions';
@@ -41,6 +42,7 @@ const pageRoutes: Record<PageKey, string> = {
   reports: '/reports',
   'report-emission': '/reports/emit',
   'report-comparison': '/reports/compare',
+  'report-history': '/reports/history',
   settings: '/settings',
   profile: '/profile',
 };
@@ -216,7 +218,8 @@ function App() {
         {activePage === 'investments' && <InvestmentsPage month={month} />}
         {activePage === 'investment-evolution' && <InvestmentEvolutionPage />}
         {activePage === 'closing' && <FinancialClosingsPage responsible={profile.name} onEditMonth={editClosingMonth} />}
-        {activePage === 'reports' && <ReportsPage onCreateReport={() => navigate('report-emission')} onCompare={() => navigate('report-comparison')} />}
+        {activePage === 'reports' && <ReportsPage onCreateReport={() => navigate('report-emission')} onCompare={() => navigate('report-comparison')} onViewAll={() => navigate('report-history')} />}
+        {activePage === 'report-history' && <ReportsHistoryPage onBack={() => navigate('reports')} />}
         {activePage === 'report-emission' && <ReportEmissionPage onBack={() => navigate('reports')} />}
         {activePage === 'report-comparison' && <ComparisonCreatePage onBack={() => navigate('reports')} />}
         {activePage === 'profile' && (
@@ -233,6 +236,7 @@ function App() {
           'closing',
           'reports',
           'report-emission',
+          'report-history',
           'profile',
         ].includes(activePage) && <PlaceholderPage page={activePage} />}
       </div>

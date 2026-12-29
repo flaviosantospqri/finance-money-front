@@ -137,6 +137,8 @@ export function ReportEmissionPage({ onBack }: { onBack: () => void }) {
         ...(search.trim() ? [`Descrição: ${search.trim()}`] : []),
       ];
       await generateReportFile(result, { type: reportType, typeLabel: reportTypeLabels[reportType], periodLabel: periodLabel(), startDate: dates.start, endDate: dates.end, blocks, format, direction: movementDirection, filters });
+      const savedReports = JSON.parse(localStorage.getItem('fllatech-generated-reports') ?? '[]') as unknown[];
+      localStorage.setItem('fllatech-generated-reports', JSON.stringify([{ id: crypto.randomUUID(), kind: 'report', name: `${reportTypeLabels[reportType]} — ${periodLabel()}`, reportType, periodLabel: periodLabel(), startDate: dates.start, endDate: dates.end, blocks, format, direction: movementDirection, filters, result, generatedAt: new Date().toISOString() }, ...savedReports].slice(0, 100)));
       toast.success(`${formatLabels[format]} gerado com ${result.entries.length} movimentações.`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível gerar o relatório. Tente novamente.');

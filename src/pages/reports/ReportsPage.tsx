@@ -31,7 +31,7 @@ const reportCards = [
   },
 ];
 
-export function ReportsPage({ onCreateReport, onCompare }: { onCreateReport: () => void; onCompare: () => void }) {
+export function ReportsPage({ onCreateReport, onCompare, onViewAll }: { onCreateReport: () => void; onCompare: () => void; onViewAll: () => void }) {
   const [saved] = useState<SavedComparison[]>(() => { try { return JSON.parse(localStorage.getItem('fllatech-report-comparisons') ?? '[]') as SavedComparison[]; } catch { return []; } });
   return (
     <main className="page-content reports-page">
@@ -64,7 +64,7 @@ export function ReportsPage({ onCreateReport, onCompare }: { onCreateReport: () 
       <section className="reports-recent panel" aria-labelledby="reports-recent-title">
         <header>
           <h2 id="reports-recent-title">Relatórios recentes</h2>
-          <button className="reports-view-all" type="button" disabled={saved.length===0} title={saved.length===0?'Ainda não há relatórios para listar':undefined}>
+          <button className="reports-view-all" type="button" onClick={onViewAll}>
             Ver todos os relatórios<Icon name="chevron-right" size={14} />
           </button>
         </header>

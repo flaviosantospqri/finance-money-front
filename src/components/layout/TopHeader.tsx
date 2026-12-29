@@ -44,6 +44,7 @@ const pageTitles: Record<PageKey, { title: string; subtitle: string }> = {
     subtitle: 'Configure os dados e exporte relatórios financeiros do Livro Caixa.',
   },
   'report-comparison': { title: 'Comparação financeira', subtitle: 'Compare períodos com dados do Livro Caixa.' },
+  'report-history': { title: 'Histórico de relatórios', subtitle: 'Consulte e visualize relatórios e comparações gerados.' },
   settings: {
     title: 'Configurações',
     subtitle: 'Gerencie as preferências da sua conta',

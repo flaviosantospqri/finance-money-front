@@ -32,5 +32,6 @@ export type PageKey =
   | 'reports'
   | 'report-emission'
   | 'report-comparison'
+  | 'report-history'
   | 'settings'
   | 'profile';
