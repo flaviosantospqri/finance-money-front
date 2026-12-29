@@ -1792,6 +1792,9 @@ button { color: inherit; }
   .dashboard-pie-total { justify-items: center; margin: -18px 0 12px; text-align: center; }
 }
 .reports-comparison-history { min-height: 78px; display: flex; align-items: center; gap: 13px; padding: 14px 18px; border-top: 1px solid var(--border); }
+.reports-comparison-history-clickable { cursor: pointer; transition: background .15s ease,border-color .15s ease; }
+.reports-comparison-history-clickable:hover, .reports-comparison-history-clickable:focus-visible { background: var(--surface-muted); outline: none; }
+.reports-comparison-history-clickable .reports-comparison-badge { display: inline-flex; align-items: center; gap: 4px; }
 .reports-comparison-history .reports-entry-icon { flex: 0 0 auto; }
 .reports-comparison-copy { min-width: 0; flex: 1; display: grid; gap: 5px; }
 .reports-comparison-copy > strong { color: var(--text); font-size: 13px; font-weight: 650; }

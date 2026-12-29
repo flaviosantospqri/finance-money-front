@@ -85,6 +85,7 @@ function loadProfile(): UserProfile {
 
 function App() {
   const [activePage, setActivePage] = useState<PageKey>(loadInitialPage);
+  const [historyEntryId, setHistoryEntryId] = useState<string | null>(null);
   const [transactions, setTransactions] = useState(demoTransactions);
   const [drawer, setDrawer] = useState<DrawerState>(null);
   const [pendingDelete, setPendingDelete] = useState<Transaction | null>(null);
@@ -218,8 +219,8 @@ function App() {
         {activePage === 'investments' && <InvestmentsPage month={month} />}
         {activePage === 'investment-evolution' && <InvestmentEvolutionPage />}
         {activePage === 'closing' && <FinancialClosingsPage responsible={profile.name} onEditMonth={editClosingMonth} />}
-        {activePage === 'reports' && <ReportsPage onCreateReport={() => navigate('report-emission')} onCompare={() => navigate('report-comparison')} onViewAll={() => navigate('report-history')} />}
-        {activePage === 'report-history' && <ReportsHistoryPage onBack={() => navigate('reports')} />}
+        {activePage === 'reports' && <ReportsPage onCreateReport={() => navigate('report-emission')} onCompare={() => navigate('report-comparison')} onViewAll={() => { setHistoryEntryId(null); navigate('report-history'); }} onOpenComparison={id => { setHistoryEntryId(id); navigate('report-history'); }} />}
+        {activePage === 'report-history' && <ReportsHistoryPage initialId={historyEntryId} onBack={() => navigate('reports')} />}
         {activePage === 'report-emission' && <ReportEmissionPage onBack={() => navigate('reports')} />}
         {activePage === 'report-comparison' && <ComparisonCreatePage onBack={() => navigate('reports')} />}
         {activePage === 'profile' && (

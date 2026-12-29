@@ -31,7 +31,7 @@ const reportCards = [
   },
 ];
 
-export function ReportsPage({ onCreateReport, onCompare, onViewAll }: { onCreateReport: () => void; onCompare: () => void; onViewAll: () => void }) {
+export function ReportsPage({ onCreateReport, onCompare, onViewAll, onOpenComparison }: { onCreateReport: () => void; onCompare: () => void; onViewAll: () => void; onOpenComparison: (id: string) => void }) {
   const [saved] = useState<SavedComparison[]>(() => { try { return JSON.parse(localStorage.getItem('fllatech-report-comparisons') ?? '[]') as SavedComparison[]; } catch { return []; } });
   return (
     <main className="page-content reports-page">
@@ -75,7 +75,7 @@ export function ReportsPage({ onCreateReport, onCompare, onViewAll }: { onCreate
             <p>Documentos e comparações aparecerão aqui quando essas funcionalidades estiverem disponíveis.</p>
           </div>
         </div>}
-        {saved.map(item=><article className="reports-comparison-history" key={item.id}><span className="reports-entry-icon"><Icon name="compare" size={17}/></span><div className="reports-comparison-copy"><strong>{item.name}</strong><p>{item.kind} <span>{formatDate(item.a.start)}{item.a.start!==item.a.end?` – ${formatDate(item.a.end)}`:''}</span><b>×</b><span>{formatDate(item.b.start)}{item.b.start!==item.b.end?` – ${formatDate(item.b.end)}`:''}</span></p><small>Salva em {new Date(item.savedAt).toLocaleString('pt-BR')}</small></div><span className="reports-comparison-badge">Comparação</span></article>)}
+        {saved.map(item=><article className="reports-comparison-history reports-comparison-history-clickable" key={item.id} role="button" tabIndex={0} aria-label={`Abrir comparação ${item.name}`} onClick={()=>onOpenComparison(item.id)} onKeyDown={event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();onOpenComparison(item.id)}}}><span className="reports-entry-icon"><Icon name="compare" size={17}/></span><div className="reports-comparison-copy"><strong>{item.name}</strong><p>{item.kind} <span>{formatDate(item.a.start)}{item.a.start!==item.a.end?` – ${formatDate(item.a.end)}`:''}</span><b>×</b><span>{formatDate(item.b.start)}{item.b.start!==item.b.end?` – ${formatDate(item.b.end)}`:''}</span></p><small>Salva em {new Date(item.savedAt).toLocaleString('pt-BR')}</small></div><span className="reports-comparison-badge">Visualizar <Icon name="chevron-right" size={12}/></span></article>)}
       </section>
     </main>
   );
