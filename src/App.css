@@ -1714,7 +1714,9 @@ button { color: inherit; }
 .dashboard-range-options button:hover { color: var(--text); background: var(--surface-muted); }
 .dashboard-range-options button.active { color: var(--text); background: color-mix(in srgb, var(--accent) 24%, var(--surface)); box-shadow: 0 1px 3px rgb(16 24 40 / 10%); }
 .dashboard-chart-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: stretch; gap: 16px; }
-.dashboard-chart-panel { min-width: 0; min-height: 420px; display: flex; flex-direction: column; padding: 19px 20px 16px; }
+.dashboard-chart-panel { position: relative; min-width: 0; min-height: 420px; display: flex; flex-direction: column; overflow: visible; padding: 19px 20px 16px; }
+.dashboard-chart-panel:hover { z-index: 5; }
+.dashboard-chart-panel .recharts-tooltip-wrapper, .investment-evolution-chart .recharts-tooltip-wrapper { z-index: 10; }
 .dashboard-chart-heading { min-height: 46px; display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; }
 .dashboard-chart-heading h2 { margin: 0; color: var(--text); font-size: 15px; letter-spacing: -.01em; }
 .dashboard-chart-heading p { margin: 5px 0 0; color: var(--text-soft); font-size: 11px; line-height: 1.4; }
