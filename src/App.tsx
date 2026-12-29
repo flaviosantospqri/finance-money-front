@@ -15,6 +15,7 @@ import { InvestmentsPage } from './pages/investments/InvestmentsPage';
 import { InvestmentEvolutionPage } from './pages/investment-evolution/InvestmentEvolutionPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { FinancialClosingsPage } from './pages/financial-closings/FinancialClosingsPage';
+import { ReportsPage } from './pages/reports/ReportsPage';
 import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { demoTransactions } from './data/demoTransactions';
@@ -211,6 +212,7 @@ function App() {
         {activePage === 'investments' && <InvestmentsPage month={month} />}
         {activePage === 'investment-evolution' && <InvestmentEvolutionPage />}
         {activePage === 'closing' && <FinancialClosingsPage responsible={profile.name} onEditMonth={editClosingMonth} />}
+        {activePage === 'reports' && <ReportsPage />}
         {activePage === 'profile' && (
           <ProfilePage profile={profile} onSave={setProfile} />
         )}
@@ -223,6 +225,7 @@ function App() {
           'investments',
           'investment-evolution',
           'closing',
+          'reports',
           'profile',
         ].includes(activePage) && <PlaceholderPage page={activePage} />}
       </div>

@@ -37,7 +37,7 @@ const pageTitles: Record<PageKey, { title: string; subtitle: string }> = {
   },
   reports: {
     title: 'Relatórios',
-    subtitle: 'Analise os resultados financeiros da empresa',
+    subtitle: 'Consulte, analise e gere documentos a partir dos seus dados financeiros.',
   },
   settings: {
     title: 'Configurações',
