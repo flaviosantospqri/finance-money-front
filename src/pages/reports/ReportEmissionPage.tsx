@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { toast } from 'sonner';
 import { Icon } from '../../components/ui/Icon';
+import { MultiSelectField, type MultiSelectOption } from '../../components/ui/MultiSelectField';
 import { generateReportFile } from '../../features/reports/generateReportFile';
 import { reportsApi, type MovementDirection, type ReportBlock, type ReportFormat, type ReportOptions, type ReportType } from '../../features/reports/reportsApi';
 
@@ -51,13 +52,10 @@ export function ReportEmissionPage({ onBack }: { onBack: () => void }) {
   const [semester, setSemester] = useState(current.getMonth() < 6 ? 1 : 2);
   const [customStart, setCustomStart] = useState(`${current.getFullYear()}-01-01`);
   const [customEnd, setCustomEnd] = useState(`${current.getFullYear()}-${String(current.getMonth() + 1).padStart(2, '0')}-${String(current.getDate()).padStart(2, '0')}`);
-  const [accountIds, setAccountIds] = useState<string[]>([]);
+  const [accountIds, setAccountIds] = useState<string[] | null>(null);
   const [categoryIds, setCategoryIds] = useState<string[]>([]);
   const [subcategoryIds, setSubcategoryIds] = useState<string[]>([]);
   const [search, setSearch] = useState('');
-  const [searchCategory, setSearchCategory] = useState('');
-  const [searchSubcategory, setSearchSubcategory] = useState('');
-  const [searchAccount, setSearchAccount] = useState('');
   const [blocks, setBlocks] = useState<ReportBlock[]>(defaults.complete);
   const [movementDirection, setMovementDirection] = useState<MovementDirection>('all');
   const [format, setFormat] = useState<ReportFormat>('pdf');
@@ -76,16 +74,16 @@ export function ReportEmissionPage({ onBack }: { onBack: () => void }) {
   const activeAccounts = options?.accounts ?? [];
   const topCategories = useMemo(() => (options?.categories ?? []).filter(category => !category.parentCategoryId && (reportType === 'income' ? category.nature === 'income' : reportType === 'expense' ? category.nature === 'expense' : true)), [options, reportType]);
   const subcategories = useMemo(() => (options?.categories ?? []).filter(category => category.parentCategoryId && categoryIds.includes(category.parentCategoryId)), [options, categoryIds]);
-  const shownCategories = topCategories.filter(category => category.name.toLocaleLowerCase('pt-BR').includes(searchCategory.toLocaleLowerCase('pt-BR')));
-  const shownSubcategories = subcategories.filter(category => category.name.toLocaleLowerCase('pt-BR').includes(searchSubcategory.toLocaleLowerCase('pt-BR')));
-  const shownAccounts = activeAccounts.filter(account => account.name.toLocaleLowerCase('pt-BR').includes(searchAccount.toLocaleLowerCase('pt-BR')));
-  const selectedAccountNames = accountIds.length ? activeAccounts.filter(account => accountIds.includes(account.id)).map(account => account.name) : [];
+  const categoryOptions: MultiSelectOption[] = topCategories.map(category => ({ id: category.id, label: category.name, detail: category.nature === 'income' ? 'Receita' : 'Despesa' }));
+  const subcategoryOptions: MultiSelectOption[] = subcategories.map(category => ({ id: category.id, label: category.name, detail: category.parentCategoryName ?? undefined }));
+  const accountOptions: MultiSelectOption[] = activeAccounts.map(account => ({ id: account.id, label: account.name, detail: account.active ? account.institution ?? undefined : 'Inativa' }));
+  const selectedAccountNames = accountIds?.length ? activeAccounts.filter(account => accountIds.includes(account.id)).map(account => account.name) : [];
   const selectedCategoryNames = topCategories.filter(category => categoryIds.includes(category.id)).map(category => category.name);
   const selectedSubcategoryNames = subcategories.filter(category => subcategoryIds.includes(category.id)).map(category => category.name);
 
   function changeType(type: ReportType) {
     setReportType(type); setBlocks(defaults[type]); setCategoryIds([]); setSubcategoryIds([]); setMovementDirection('all');
-    if (type === 'balance') { setAccountIds([]); setSearch(''); }
+    if (type === 'balance') { setAccountIds(null); setSearch(''); }
   }
   function toggleBlock(block: ReportBlock) { setBlocks(currentBlocks => currentBlocks.includes(block) ? currentBlocks.filter(item => item !== block) : [...currentBlocks, block]); }
   function toggleCategory(id: string) {
@@ -95,7 +93,7 @@ export function ReportEmissionPage({ onBack }: { onBack: () => void }) {
       return next;
     });
   }
-  function clearFilters() { setCategoryIds([]); setSubcategoryIds([]); setAccountIds([]); setSearch(''); setSearchCategory(''); setSearchSubcategory(''); setSearchAccount(''); }
+  function clearFilters() { setCategoryIds([]); setSubcategoryIds([]); setAccountIds(null); setSearch(''); }
   function periodLabel() {
     if (periodType === 'monthly') return new Date(Date.UTC(year, month - 1, 1)).toLocaleDateString('pt-BR', { month: 'long', year: 'numeric', timeZone: 'UTC' });
     if (periodType === 'quarterly') return `${quarter}º trimestre de ${year}`;
@@ -103,7 +101,12 @@ export function ReportEmissionPage({ onBack }: { onBack: () => void }) {
     if (periodType === 'annual') return `Ano ${year}`;
     return `${dates.start ? new Date(`${dates.start}T00:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '—'} a ${dates.end ? new Date(`${dates.end}T00:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC' }) : '—'}`;
   }
-  function toggleAccount(id: string) { setAccountIds(currentIds => currentIds.length === 0 ? activeAccounts.filter(account => account.id !== id).map(account => account.id) : currentIds.includes(id) ? currentIds.length === 1 ? currentIds : currentIds.filter(item => item !== id) : [...currentIds, id]); }
+  function toggleAccount(id: string) {
+    setAccountIds(currentIds => {
+      if (currentIds === null) return activeAccounts.filter(account => account.id !== id).map(account => account.id);
+      return currentIds.includes(id) ? currentIds.filter(item => item !== id) : [...currentIds, id];
+    });
+  }
 
   async function generate() {
     if (generating) return;
@@ -112,7 +115,7 @@ export function ReportEmissionPage({ onBack }: { onBack: () => void }) {
     if (loadingOptions || !options) { toast.error('Contas e categorias ainda não foram carregadas.'); return; }
     setGenerating(true);
     try {
-      const result = await reportsApi.query({ startDate: dates.start, endDate: dates.end, reportType, movementDirection, accountIds, categoryIds, subcategoryIds, search: search.trim() });
+      const result = await reportsApi.query({ startDate: dates.start, endDate: dates.end, reportType, movementDirection, accountIds: accountIds ?? undefined, categoryIds, subcategoryIds, search: search.trim() });
       if (!result.entries.length) { toast.info('Nenhum lançamento foi encontrado para os critérios selecionados. Nenhum arquivo foi gerado.'); return; }
       await generateReportFile(result, { type: reportType, typeLabel: reportTypeLabels[reportType], periodLabel: periodLabel(), startDate: dates.start, endDate: dates.end, blocks, format, direction: movementDirection });
       toast.success(`${formatLabels[format]} gerado com ${result.entries.length} movimentações.`);
@@ -139,10 +142,10 @@ export function ReportEmissionPage({ onBack }: { onBack: () => void }) {
 
         <section className="report-config-panel panel"><div className="report-config-header"><div className="report-section-heading"><h2>Personalizar informações</h2><p>Refine os filtros e defina o nível de detalhe do relatório.</p></div><button className="report-clear-filters" type="button" onClick={clearFilters}>Limpar filtros</button></div>
           {reportType !== 'balance' && <div className="report-filters-grid">
-            <div className="report-filter-group"><label htmlFor="report-categories-search">Categoria <span>({selectedCategoryNames.length})</span></label><input id="report-categories-search" type="search" placeholder="Buscar categoria..." value={searchCategory} onChange={event => setSearchCategory(event.target.value)} />{loadingOptions ? <small className="report-muted">Carregando categorias...</small> : <div className="report-filter-options">{shownCategories.map(category => <label key={category.id}><input type="checkbox" checked={categoryIds.includes(category.id)} onChange={() => toggleCategory(category.id)} />{category.name}<small>{category.nature === 'income' ? 'Receita' : 'Despesa'}</small></label>)}{!shownCategories.length && <small className="report-muted">Nenhuma categoria encontrada.</small>}</div>}</div>
-            <div className="report-filter-group"><label htmlFor="report-subcategories-search">Subcategoria <span>({subcategoryIds.length})</span></label><input id="report-subcategories-search" type="search" placeholder="Buscar subcategoria..." value={searchSubcategory} onChange={event => setSearchSubcategory(event.target.value)} /><div className="report-filter-options">{shownSubcategories.map(category => <label key={category.id}><input type="checkbox" checked={subcategoryIds.includes(category.id)} onChange={() => setSubcategoryIds(currentIds => currentIds.includes(category.id) ? currentIds.filter(id => id !== category.id) : [...currentIds, category.id])} />{category.name}</label>)}{!subcategories.length && <small className="report-muted">Selecione uma categoria principal.</small>}{!!subcategories.length && !shownSubcategories.length && <small className="report-muted">Nenhuma subcategoria encontrada.</small>}</div></div>
+            <MultiSelectField label="Categoria" placeholder="Buscar categoria..." options={categoryOptions} selectedIds={categoryIds} onToggle={toggleCategory} onClear={() => { setCategoryIds([]); setSubcategoryIds([]); }} emptyText={loadingOptions ? 'Carregando categorias...' : 'Nenhuma categoria encontrada.'} selectionLabel={`(${selectedCategoryNames.length})`} />
+            <MultiSelectField label="Subcategoria" placeholder={categoryIds.length ? 'Buscar subcategoria...' : 'Selecione uma categoria'} options={subcategoryOptions} selectedIds={subcategoryIds} onToggle={id => setSubcategoryIds(currentIds => currentIds.includes(id) ? currentIds.filter(item => item !== id) : [...currentIds, id])} onClear={() => setSubcategoryIds([])} emptyText={categoryIds.length ? 'Nenhuma subcategoria encontrada.' : 'Selecione uma categoria principal.'} selectionLabel={`(${subcategoryIds.length})`} />
             <label className="report-filter-text"><span>Estabelecimento / Descrição</span><div><Icon name="search" size={15} /><input type="search" placeholder="Buscar nos lançamentos..." value={search} onChange={event => setSearch(event.target.value)} /></div></label>
-            <div className="report-filter-group"><label htmlFor="report-accounts-search">Conta <span>({accountIds.length || 'todas'})</span></label><input id="report-accounts-search" type="search" placeholder="Buscar conta..." value={searchAccount} onChange={event => setSearchAccount(event.target.value)} /><div className="report-filter-options report-account-options">{shownAccounts.map(account => <label key={account.id}><input type="checkbox" checked={!accountIds.length || accountIds.includes(account.id)} onChange={() => toggleAccount(account.id)} />{account.name}{!account.active && <small>Inativa</small>}</label>)}{!activeAccounts.length && <small className="report-muted">Nenhuma conta cadastrada.</small>}{!!activeAccounts.length && !shownAccounts.length && <small className="report-muted">Nenhuma conta encontrada.</small>}</div></div>
+            <MultiSelectField label="Conta" placeholder="Buscar conta..." options={accountOptions} selectedIds={accountIds ?? []} allSelected={accountIds === null} allLabel="Todas as contas" onToggle={toggleAccount} onClear={() => setAccountIds(null)} emptyText="Nenhuma conta encontrada." selectionLabel={accountIds === null ? undefined : `(${accountIds.length})`} />
           </div>}
           {reportType === 'movement' && <div className="report-movement-options"><span>Movimentações incluídas</span><div role="radiogroup" aria-label="Direção das movimentações">{([{ id: 'all', label: 'Entradas e saídas' }, { id: 'income', label: 'Somente entradas' }, { id: 'expense', label: 'Somente saídas' }] as const).map(item => <button key={item.id} role="radio" aria-checked={movementDirection === item.id} type="button" className={movementDirection === item.id ? 'report-option-selected' : ''} onClick={() => setMovementDirection(item.id)}>{item.label}</button>)}</div></div>}
           <div className="report-blocks"><strong>Informações incluídas</strong><div className="report-block-grid">{(reportType === 'complete' ? defaults.complete : reportType === 'income' ? defaults.income : reportType === 'expense' ? defaults.expense : reportType === 'balance' ? defaults.balance : ['details'] as ReportBlock[]).map(block => <label className={blocks.includes(block) ? 'report-block-checked' : ''} key={block}><input type="checkbox" checked={blocks.includes(block)} onChange={() => toggleBlock(block)} />{blockLabels[block]}</label>)}</div></div>
@@ -151,7 +154,7 @@ export function ReportEmissionPage({ onBack }: { onBack: () => void }) {
         <section className="report-config-panel panel"><div className="report-section-heading"><h2>Formato do documento</h2><p>Escolha o formato de saída mais adequado para o seu uso.</p></div><div className="report-format-grid">{([{ id: 'pdf', icon: 'file-report', title: 'PDF', description: 'Organizado para leitura, apresentação e arquivamento.' }, { id: 'xlsx', icon: 'book', title: 'Excel', description: 'Dados estruturados em abas para análise.' }, { id: 'csv', icon: 'cash', title: 'CSV', description: 'Exportação tabular simples dos registros.' }] as const).map(item => <button type="button" key={item.id} aria-pressed={format === item.id} className={`report-format-card ${format === item.id ? 'report-option-selected' : ''}`} onClick={() => setFormat(item.id)}><Icon name={item.icon} size={19} />{format === item.id && item.id === 'pdf' && <em>Recomendado</em>}<strong>{item.title}</strong><small>{item.description}</small></button>)}</div></section>
       </div>
 
-      <aside className="report-preview panel" aria-label="Prévia da configuração do relatório"><h2><Icon name="file-report" size={18} />Prévia do relatório</h2><div className="report-preview-section"><span>Tipo de relatório</span><strong>{reportTypeLabels[reportType]}</strong></div><div className="report-preview-section"><span>Período selecionado</span><strong>{periodLabel()}</strong><small>{dates.start} — {dates.end}</small></div><div className="report-preview-section"><span>Filtros aplicados</span>{selectedCategoryNames.length || selectedSubcategoryNames.length || selectedAccountNames.length || search.trim() ? <div className="report-preview-filters">{selectedCategoryNames.map(value => <small key={`cat-${value}`}>Categoria: {value}</small>)}{selectedSubcategoryNames.map(value => <small key={`sub-${value}`}>Subcategoria: {value}</small>)}{selectedAccountNames.map(value => <small key={`account-${value}`}>Conta: {value}</small>)}{search.trim() && <small>Descrição: {search.trim()}</small>}</div> : <small>Todas as categorias e contas</small>}</div><div className="report-preview-section"><span>Informações apresentadas</span><ul>{(reportType === 'movement' ? [`${movementDirection === 'all' ? 'Entradas e saídas' : movementDirection === 'income' ? 'Somente entradas' : 'Somente saídas'}`, ...(blocks.includes('details') ? [blockLabels.details] : [])] : blocks.map(block => blockLabels[block])).map(item => <li key={item}><Icon name="check" size={13} />{item}</li>)}</ul>{reportType !== 'movement' && blocks.length === 0 && <small className="report-validation">Selecione ao menos uma informação.</small>}</div><div className="report-preview-footer"><span>Formato de saída</span><strong>{formatLabels[format]}</strong></div><button className="primary-button report-generate-button" type="button" onClick={generate} disabled={generating || loadingOptions || !options || invalidRange || (reportType !== 'movement' && blocks.length === 0)}><Icon name={generating ? 'calendar' : 'file-report'} size={17} />{generating ? 'Gerando arquivo...' : 'Gerar relatório'}</button><small className="report-preview-disclaimer">Documento de apoio para consulta e preparação de informações financeiras. Não é declaração fiscal nem documento oficial de apuração tributária.</small></aside>
+      <aside className="report-preview panel" aria-label="Prévia da configuração do relatório"><h2><Icon name="file-report" size={18} />Prévia do relatório</h2><div className="report-preview-section"><span>Tipo de relatório</span><strong>{reportTypeLabels[reportType]}</strong></div><div className="report-preview-section"><span>Período selecionado</span><strong>{periodLabel()}</strong><small>{dates.start} — {dates.end}</small></div><div className="report-preview-section"><span>Filtros aplicados</span>{selectedCategoryNames.length || selectedSubcategoryNames.length || selectedAccountNames.length || accountIds !== null || search.trim() ? <div className="report-preview-filters">{selectedCategoryNames.map(value => <small key={`cat-${value}`}>Categoria: {value}</small>)}{selectedSubcategoryNames.map(value => <small key={`sub-${value}`}>Subcategoria: {value}</small>)}{selectedAccountNames.map(value => <small key={`account-${value}`}>Conta: {value}</small>)}{accountIds !== null && selectedAccountNames.length === 0 && <small>Nenhuma conta selecionada</small>}{search.trim() && <small>Descrição: {search.trim()}</small>}</div> : <small>Todas as categorias e contas</small>}</div><div className="report-preview-section"><span>Informações apresentadas</span><ul>{(reportType === 'movement' ? [`${movementDirection === 'all' ? 'Entradas e saídas' : movementDirection === 'income' ? 'Somente entradas' : 'Somente saídas'}`, ...(blocks.includes('details') ? [blockLabels.details] : [])] : blocks.map(block => blockLabels[block])).map(item => <li key={item}><Icon name="check" size={13} />{item}</li>)}</ul>{reportType !== 'movement' && blocks.length === 0 && <small className="report-validation">Selecione ao menos uma informação.</small>}</div><div className="report-preview-footer"><span>Formato de saída</span><strong>{formatLabels[format]}</strong></div><button className="primary-button report-generate-button" type="button" onClick={generate} disabled={generating || loadingOptions || !options || invalidRange || (reportType !== 'movement' && blocks.length === 0)}><Icon name={generating ? 'calendar' : 'file-report'} size={17} />{generating ? 'Gerando arquivo...' : 'Gerar relatório'}</button><small className="report-preview-disclaimer">Documento de apoio para consulta e preparação de informações financeiras. Não é declaração fiscal nem documento oficial de apuração tributária.</small></aside>
     </div>
   </main>;
 }
