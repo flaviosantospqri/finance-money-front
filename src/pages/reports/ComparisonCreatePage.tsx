@@ -24,7 +24,6 @@ function rangeFor(kind: string, anchor: string): Range {
   if (kind === 'Ano a Ano') return { start: `${d.getUTCFullYear()}-01-01`, end: cap(`${d.getUTCFullYear()}-12-31`) };
   return { start: anchor, end: anchor };
 }
-const anchorFor = (kind: string, range: Range) => kind === 'Mês a Mês' ? range.start.slice(0, 7) : range.start;
 
 export function ComparisonCreatePage({ onBack }: { onBack: () => void }) {
   const now = new Date(); const today = day(now); const prevMonth = new Date(Date.UTC(now.getUTCFullYear(), now.getUTCMonth() - 1, 1));
