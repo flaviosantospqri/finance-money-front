@@ -117,7 +117,13 @@ export function ReportEmissionPage({ onBack }: { onBack: () => void }) {
     try {
       const result = await reportsApi.query({ startDate: dates.start, endDate: dates.end, reportType, movementDirection, accountIds: accountIds ?? undefined, categoryIds, subcategoryIds, search: search.trim() });
       if (!result.entries.length) { toast.info('Nenhum lançamento foi encontrado para os critérios selecionados. Nenhum arquivo foi gerado.'); return; }
-      await generateReportFile(result, { type: reportType, typeLabel: reportTypeLabels[reportType], periodLabel: periodLabel(), startDate: dates.start, endDate: dates.end, blocks, format, direction: movementDirection });
+      const filters = [
+        ...(selectedCategoryNames.length ? [`Categorias: ${selectedCategoryNames.join(', ')}`] : []),
+        ...(selectedSubcategoryNames.length ? [`Subcategorias: ${selectedSubcategoryNames.join(', ')}`] : []),
+        ...(accountIds === null ? [] : selectedAccountNames.length ? [`Contas: ${selectedAccountNames.join(', ')}`] : ['Nenhuma conta selecionada']),
+        ...(search.trim() ? [`Descrição: ${search.trim()}`] : []),
+      ];
+      await generateReportFile(result, { type: reportType, typeLabel: reportTypeLabels[reportType], periodLabel: periodLabel(), startDate: dates.start, endDate: dates.end, blocks, format, direction: movementDirection, filters });
       toast.success(`${formatLabels[format]} gerado com ${result.entries.length} movimentações.`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível gerar o relatório. Tente novamente.');
