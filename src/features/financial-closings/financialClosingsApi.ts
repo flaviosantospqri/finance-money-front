@@ -18,7 +18,7 @@ export type ClosingSnapshot = {
   netResult: string;
   closingBalance: string;
   entries: ClosingLine[];
-  investments: { date: string; description: string; type: string; account: string; amount: string }[];
+  investments: { date: string; description: string; type: string; account: string; application?: string; origin?: string | null; notes?: string | null; amount: string }[];
   distributions: { name: string; valueType: string; value: string }[];
   status?: 'open' | 'closed';
   version?: number;
