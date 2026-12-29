@@ -867,6 +867,9 @@ button { color: inherit; }
 .closing-table-scroll { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 .closing-table { width: 100%; min-width: 900px; border-collapse: collapse; text-align: left; white-space: nowrap; }
 .closing-table th { padding: 9px 9px; border-block: 1px solid var(--row-border); color: var(--text-faint); background: var(--surface-muted); font-size: 10px; font-weight: 600; }
+.closing-sort-button { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; cursor: pointer; }
+.closing-sort-button:hover,.closing-sort-button:focus-visible { color: var(--text); }
+.closing-sort-button span { color: var(--accent-strong); font-size: 12px; }
 .closing-table td { padding: 8px 9px; border-bottom: 1px solid var(--row-border); color: var(--text-soft); font-size: 11px; font-variant-numeric: tabular-nums; }
 .closing-table th:first-child,.closing-table td:first-child { width: 34px; padding-left: 15px; }
 .closing-table input,.closing-mobile-card input { width: 15px; height: 15px; accent-color: var(--accent-strong); }

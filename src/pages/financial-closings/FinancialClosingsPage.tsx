@@ -11,6 +11,7 @@ import {
 type Props = { responsible: string; onEditMonth: (period: string) => void };
 type Dialog = 'review' | 'reopen' | 'delete' | null;
 type BatchResult = { period: string; ok: boolean; message?: string; snapshot?: ClosingSnapshot };
+type ClosingSortKey = 'period' | 'incomeTotal' | 'expenseTotal' | 'netResult' | 'closingBalance' | 'status' | 'closedAt';
 
 function currentYear() { return String(new Date().getFullYear()); }
 function monthName(period: string) {
@@ -71,7 +72,7 @@ export function FinancialClosingsPage({ responsible, onEditMonth }: Props) {
   const [error, setError] = useState('');
   const [search, setSearch] = useState('');
   const [statusFilter, setStatusFilter] = useState<'all' | 'open' | 'closed'>('all');
-  const [descending, setDescending] = useState(true);
+  const [sort, setSort] = useState<{ key: ClosingSortKey; direction: 'asc' | 'desc' }>({ key: 'period', direction: 'asc' });
   const [selected, setSelected] = useState<string[]>([]);
   const [activePeriod, setActivePeriod] = useState<string | null>(null);
   const [activeSnapshot, setActiveSnapshot] = useState<ClosingSnapshot | null>(null);
@@ -102,7 +103,17 @@ export function FinancialClosingsPage({ responsible, onEditMonth }: Props) {
   const filtered = useMemo(() => rows.filter((row) => {
     const matchesSearch = monthName(row.period).toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR'));
     return matchesSearch && (statusFilter === 'all' || row.status === statusFilter);
-  }).sort((a, b) => descending ? b.period.localeCompare(a.period) : a.period.localeCompare(b.period)), [rows, search, statusFilter, descending]);
+  }).sort((a, b) => {
+    let comparison = 0;
+    if (sort.key === 'incomeTotal' || sort.key === 'expenseTotal' || sort.key === 'netResult' || sort.key === 'closingBalance') {
+      const left = moneyCents(a[sort.key]);
+      const right = moneyCents(b[sort.key]);
+      comparison = left < right ? -1 : left > right ? 1 : 0;
+    } else {
+      comparison = (a[sort.key] ?? '').localeCompare(b[sort.key] ?? '', 'pt-BR');
+    }
+    return sort.direction === 'asc' ? comparison : -comparison;
+  }), [rows, search, statusFilter, sort]);
   const closedRows = rows.filter((row) => row.status === 'closed');
   const openRows = rows.filter((row) => row.status === 'open');
   const batchAvailable = openRows.filter((row) => monthName(row.period).toLocaleLowerCase('pt-BR').includes(search.trim().toLocaleLowerCase('pt-BR')));
@@ -182,6 +193,17 @@ export function FinancialClosingsPage({ responsible, onEditMonth }: Props) {
     setSelected((current) => current.includes(period) ? current.filter((value) => value !== period) : [...current, period].sort());
   }
 
+  function sortBy(key: ClosingSortKey) {
+    setSort((current) => current.key === key
+      ? { key, direction: current.direction === 'asc' ? 'desc' : 'asc' }
+      : { key, direction: 'asc' });
+  }
+
+  function sortableHeader(label: string, key: ClosingSortKey) {
+    const active = sort.key === key;
+    return <th aria-sort={active ? (sort.direction === 'asc' ? 'ascending' : 'descending') : 'none'}><button className="closing-sort-button" onClick={() => sortBy(key)}>{label}<span aria-hidden="true">{active ? (sort.direction === 'asc' ? '↑' : '↓') : '↕'}</span></button></th>;
+  }
+
   const summaryCards = [
     { label: 'Meses fechados', value: String(closedRows.length), detail: `de 12 competências` },
     { label: 'Meses pendentes', value: String(openRows.length), detail: 'aguardando fechamento' },
@@ -191,13 +213,13 @@ export function FinancialClosingsPage({ responsible, onEditMonth }: Props) {
 
   return <main className="page-content closing-page">
     <section className="closing-intro panel"><div><span className="eyebrow">CONTROLE POR COMPETÊNCIA</span><h2>Fechamento Financeiro</h2><p>Revise os valores, mantenha um retrato de cada mês e gere documentos independentes.</p></div><button className="primary-button" onClick={() => { setSelected([]); setBatchStage('select'); setBatchResults([]); setBatchSnapshots([]); setBatchOpen(true); }}><Icon name="closing" size={16} /><span>Fechar meses</span></button></section>
-    <div className="closing-toolbar"><label>Ano <select value={year} onChange={(event) => { setLoading(true); setError(''); setSelected([]); setYear(event.target.value); }}>{Array.from({ length: 8 }, (_, index) => String(Number(currentYear()) - index)).map((value) => <option key={value}>{value}</option>)}</select></label><button className="secondary-button" onClick={() => setDescending((value) => !value)}><Icon name="sort" size={14} /> {descending ? 'Mais recentes primeiro' : 'Mais antigos primeiro'}</button></div>
+    <div className="closing-toolbar"><label>Ano <select value={year} onChange={(event) => { setLoading(true); setError(''); setSelected([]); setYear(event.target.value); }}>{Array.from({ length: 8 }, (_, index) => String(Number(currentYear()) - index)).map((value) => <option key={value}>{value}</option>)}</select></label></div>
     <section className="closing-metrics">{summaryCards.map((card) => <article className="closing-metric panel" key={card.label}><span>{card.label}</span><strong>{card.value}</strong><small>{card.detail}</small></article>)}</section>
     {error && <div className="cash-book-error" role="alert">{error}<button onClick={() => void loadRows()}>Tentar novamente</button></div>}
     <section className="panel closing-history">
       <header className="closing-history-header"><div><h2>Competências de {year}</h2><p>Fechamentos separados por mês, cada um com seu próprio documento e versão.</p></div><label className="closing-search"><Icon name="search" size={15} /><input value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Buscar competência" aria-label="Buscar competência" /></label></header>
       <div className="closing-filters" role="group" aria-label="Filtrar situações">{(['all','open','closed'] as const).map((value) => <button key={value} className={statusFilter === value ? 'active' : ''} onClick={() => setStatusFilter(value)}>{value === 'all' ? 'Todas' : value === 'open' ? 'Abertas' : 'Fechadas'}</button>)}</div>
-      {loading ? <div className="closing-state"><span className="loading-spinner" /> Carregando competências…</div> : <><div className="closing-table-scroll"><table className="closing-table"><thead><tr><th aria-label="Selecionar meses"><input type="checkbox" checked={allVisibleSelected} onChange={() => setSelected((current) => allVisibleSelected ? current.filter((period) => !filtered.some((row) => row.period === period)) : [...new Set([...current, ...filtered.filter((row) => row.status === 'open').map((row) => row.period)])])} /></th><th>Competência</th><th>Receitas</th><th>Despesas</th><th>Resultado líquido</th><th>Saldo final</th><th>Situação</th><th>Fechado em</th><th>Ações</th></tr></thead><tbody>{filtered.map((row) => <tr key={row.period}><td><input type="checkbox" aria-label={`Selecionar ${monthName(row.period)}`} checked={selected.includes(row.period)} disabled={row.status === 'closed'} onChange={() => toggle(row.period)} /></td><td><button className="closing-month-link" onClick={() => void inspect(row.period)}>{monthName(row.period)}</button><small>Versão {row.version || '—'}</small></td><td className="positive">{formatCurrencyDecimal(row.incomeTotal)}</td><td className="negative">{formatCurrencyDecimal(row.expenseTotal)}</td><td>{formatCurrencyDecimal(row.netResult)}</td><td><strong>{formatCurrencyDecimal(row.closingBalance)}</strong></td><td><span className={`closing-status ${row.status}`}>{row.status === 'closed' ? <><Icon name="lock" size={12} /> Fechado</> : <><Icon name="unlock" size={12} /> Aberto</>}</span></td><td>{shortDate(row.closedAt)}</td><td className="closing-actions"><button className="icon-button" title="Ver revisão" aria-label={`Ver revisão de ${monthName(row.period)}`} onClick={() => void inspect(row.period)}><Icon name="eye" size={15} /></button>{row.status === 'open' ? <button className="primary-button compact" onClick={() => void inspect(row.period)}>Fechar mês</button> : <button className="secondary-button compact" onClick={() => void inspect(row.period)}>Documento</button>}</td></tr>)}</tbody></table></div>
+      {loading ? <div className="closing-state"><span className="loading-spinner" /> Carregando competências…</div> : <><div className="closing-table-scroll"><table className="closing-table"><thead><tr><th aria-label="Selecionar meses"><input type="checkbox" checked={allVisibleSelected} onChange={() => setSelected((current) => allVisibleSelected ? current.filter((period) => !filtered.some((row) => row.period === period)) : [...new Set([...current, ...filtered.filter((row) => row.status === 'open').map((row) => row.period)])])} /></th>{sortableHeader('Competência', 'period')}{sortableHeader('Receitas', 'incomeTotal')}{sortableHeader('Despesas', 'expenseTotal')}{sortableHeader('Resultado líquido', 'netResult')}{sortableHeader('Saldo final', 'closingBalance')}{sortableHeader('Situação', 'status')}{sortableHeader('Fechado em', 'closedAt')}<th>Ações</th></tr></thead><tbody>{filtered.map((row) => <tr key={row.period}><td><input type="checkbox" aria-label={`Selecionar ${monthName(row.period)}`} checked={selected.includes(row.period)} disabled={row.status === 'closed'} onChange={() => toggle(row.period)} /></td><td><button className="closing-month-link" onClick={() => void inspect(row.period)}>{monthName(row.period)}</button><small>Versão {row.version || '—'}</small></td><td className="positive">{formatCurrencyDecimal(row.incomeTotal)}</td><td className="negative">{formatCurrencyDecimal(row.expenseTotal)}</td><td>{formatCurrencyDecimal(row.netResult)}</td><td><strong>{formatCurrencyDecimal(row.closingBalance)}</strong></td><td><span className={`closing-status ${row.status}`}>{row.status === 'closed' ? <><Icon name="lock" size={12} /> Fechado</> : <><Icon name="unlock" size={12} /> Aberto</>}</span></td><td>{shortDate(row.closedAt)}</td><td className="closing-actions"><button className="icon-button" title="Ver revisão" aria-label={`Ver revisão de ${monthName(row.period)}`} onClick={() => void inspect(row.period)}><Icon name="eye" size={15} /></button>{row.status === 'open' ? <button className="primary-button compact" onClick={() => void inspect(row.period)}>Fechar mês</button> : <button className="secondary-button compact" onClick={() => void inspect(row.period)}>Documento</button>}</td></tr>)}</tbody></table></div>
       <div className="closing-mobile-list">{filtered.map((row) => <article className="closing-mobile-card" key={row.period}><header><label><input type="checkbox" checked={selected.includes(row.period)} disabled={row.status === 'closed'} onChange={() => toggle(row.period)} /><button className="closing-month-link" onClick={() => void inspect(row.period)}>{monthName(row.period)}</button></label><span className={`closing-status ${row.status}`}>{row.status === 'closed' ? <><Icon name="lock" size={12} /> Fechado</> : <><Icon name="unlock" size={12} /> Aberto</>}</span></header><dl><div><dt>Receitas</dt><dd className="positive">{formatCurrencyDecimal(row.incomeTotal)}</dd></div><div><dt>Despesas</dt><dd className="negative">{formatCurrencyDecimal(row.expenseTotal)}</dd></div><div><dt>Resultado</dt><dd>{formatCurrencyDecimal(row.netResult)}</dd></div><div><dt>Saldo final</dt><dd>{formatCurrencyDecimal(row.closingBalance)}</dd></div></dl><footer><small>{row.status === 'closed' ? `Fechado em ${shortDate(row.closedAt)}` : 'Aguardando fechamento'}</small>{row.status === 'closed' ? <button className="secondary-button compact" onClick={() => void inspect(row.period)}>Ver documento</button> : <button className="primary-button compact" onClick={() => void inspect(row.period)}>Fechar mês</button>}</footer></article>)}</div>
       <footer className="closing-history-footer"><span>{filtered.length} competências · {closedRows.length} fechadas</span>{selected.length > 0 && <div><strong>{selected.length} selecionadas</strong><button className="primary-button" onClick={() => void beginBatchPreview()} disabled={working}>Conferir fechamentos</button><button className="secondary-button" onClick={() => setSelected([])}>Limpar seleção</button></div>}</footer></>}
     </section>
