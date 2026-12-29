@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { Icon } from '../../components/ui/Icon';
 
 type SavedComparison = { id: string; name: string; kind: string; a: { start: string; end: string }; b: { start: string; end: string }; savedAt: string };
+const formatDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
 
 const reportCards = [
   {
@@ -74,7 +75,7 @@ export function ReportsPage({ onCreateReport, onCompare }: { onCreateReport: () 
             <p>Documentos e comparações aparecerão aqui quando essas funcionalidades estiverem disponíveis.</p>
           </div>
         </div>}
-        {saved.map(item=><article className="reports-comparison-history" key={item.id}><span className="reports-entry-icon"><Icon name="compare" size={17}/></span><div><strong>{item.name}</strong><p>{item.kind} · {item.a.start} – {item.a.end} × {item.b.start} – {item.b.end}</p><small>Salva em {new Date(item.savedAt).toLocaleString('pt-BR')}</small></div></article>)}
+        {saved.map(item=><article className="reports-comparison-history" key={item.id}><span className="reports-entry-icon"><Icon name="compare" size={17}/></span><div className="reports-comparison-copy"><strong>{item.name}</strong><p>{item.kind} <span>{formatDate(item.a.start)}{item.a.start!==item.a.end?` – ${formatDate(item.a.end)}`:''}</span><b>×</b><span>{formatDate(item.b.start)}{item.b.start!==item.b.end?` – ${formatDate(item.b.end)}`:''}</span></p><small>Salva em {new Date(item.savedAt).toLocaleString('pt-BR')}</small></div><span className="reports-comparison-badge">Comparação</span></article>)}
       </section>
     </main>
   );
