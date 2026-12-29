@@ -4,7 +4,7 @@ export type IconName =
   | 'dashboard' | 'cash' | 'investments' | 'closing' | 'reports' | 'settings'
   | 'calendar' | 'sun' | 'moon' | 'plus' | 'sparkle' | 'wallet' | 'trend'
   | 'arrow-up' | 'arrow-down' | 'eye' | 'edit' | 'trash' | 'copy' | 'check'
-  | 'chevron' | 'chevron-left' | 'chevron-right' | 'close' | 'bank' | 'logout' | 'menu' | 'panel-collapse' | 'panel-expand' | 'book' | 'lock' | 'lock-x' | 'unlock'
+  | 'chevron' | 'chevron-left' | 'chevron-right' | 'close' | 'bank' | 'logout' | 'menu' | 'panel-collapse' | 'panel-expand' | 'book' | 'lock' | 'lock-x' | 'unlock' | 'search' | 'sort'
 
 const paths: Record<IconName, ReactNode> = {
   dashboard: <><rect x="3" y="3" width="7" height="7" rx="1" /><rect x="14" y="3" width="7" height="7" rx="1" /><rect x="3" y="14" width="7" height="7" rx="1" /><rect x="14" y="14" width="7" height="7" rx="1" /></>,
@@ -40,6 +40,8 @@ const paths: Record<IconName, ReactNode> = {
   lock: <><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3" /></>,
   'lock-x': <><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 8 0v3M9 14l6 4m0-4-6 4" /></>,
   unlock: <><rect x="4" y="10" width="16" height="11" rx="2" /><path d="M8 10V7a4 4 0 0 1 7.5-2" /></>,
+  search: <><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5" /></>,
+  sort: <><path d="M7 5v14m0 0-3-3m3 3 3-3M17 19V5m0 0-3 3m3-3 3 3" /></>,
 }
 
 export function Icon({ name, size = 18, className }: { name: IconName; size?: number; className?: string }) {

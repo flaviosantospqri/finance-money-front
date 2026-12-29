@@ -14,6 +14,7 @@ import { RepassesPage } from './pages/repasses/RepassesPage';
 import { InvestmentsPage } from './pages/investments/InvestmentsPage';
 import { InvestmentEvolutionPage } from './pages/investment-evolution/InvestmentEvolutionPage';
 import { DashboardPage } from './pages/dashboard/DashboardPage';
+import { FinancialClosingsPage } from './pages/financial-closings/FinancialClosingsPage';
 import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { demoTransactions } from './data/demoTransactions';
@@ -118,6 +119,14 @@ function App() {
     setSidebarOpen(false);
   }
 
+  function editClosingMonth(period: string) {
+    try {
+      localStorage.setItem('fllatech-money-cash-book-month', period);
+    } catch { /* The cash book still opens if browser storage is unavailable. */ }
+    setMonth(period);
+    navigate('cash-book');
+  }
+
   function openCreateDrawer() {
     setDrawer({ mode: 'create', transaction: null });
   }
@@ -201,6 +210,7 @@ function App() {
         {activePage === 'repasses' && <RepassesPage month={month} onMonthChange={setMonth} />}
         {activePage === 'investments' && <InvestmentsPage month={month} />}
         {activePage === 'investment-evolution' && <InvestmentEvolutionPage />}
+        {activePage === 'closing' && <FinancialClosingsPage responsible={profile.name} onEditMonth={editClosingMonth} />}
         {activePage === 'profile' && (
           <ProfilePage profile={profile} onSave={setProfile} />
         )}
@@ -212,6 +222,7 @@ function App() {
           'repasses',
           'investments',
           'investment-evolution',
+          'closing',
           'profile',
         ].includes(activePage) && <PlaceholderPage page={activePage} />}
       </div>
