@@ -867,24 +867,24 @@ button { color: inherit; }
 .closing-filters button.active { border-color: var(--accent-strong); color: var(--text); background: color-mix(in srgb,var(--accent) 17%,var(--surface)); }
 .closing-table-scroll { width: 100%; overflow-x: auto; overscroll-behavior-x: contain; scrollbar-width: thin; }
 .closing-table { width: 100%; min-width: 900px; border-collapse: collapse; text-align: left; white-space: nowrap; }
-.closing-table th { padding: 10px 10px; border-block: 1px solid var(--row-border); color: var(--text-faint); background: var(--surface-muted); font-size: 11px; font-weight: 600; }
+.closing-table th { height: 38px; padding: 0 12px; border-block: 1px solid var(--row-border); color: var(--text-soft); background: var(--surface-muted); font-size: 11px; font-weight: 700; letter-spacing: .45px; text-transform: uppercase; vertical-align: middle; }
 .closing-sort-button { display: inline-flex; align-items: center; gap: 5px; padding: 0; border: 0; color: inherit; background: transparent; font: inherit; cursor: pointer; }
 .closing-sort-button:hover,.closing-sort-button:focus-visible { color: var(--text); }
 .closing-sort-button span { color: var(--accent-strong); font-size: 12px; }
-.closing-table td { padding: 10px 10px; border-bottom: 1px solid var(--row-border); color: var(--text-soft); font-size: 12px; font-variant-numeric: tabular-nums; }
+.closing-table td { height: 52px; padding: 7px 12px; border-bottom: 1px solid var(--row-border); color: var(--text); font-size: 13px; font-variant-numeric: tabular-nums; vertical-align: middle; }
 .closing-table th:first-child,.closing-table td:first-child { width: 34px; padding-left: 15px; }
 .closing-table input,.closing-mobile-card input { width: 15px; height: 15px; accent-color: var(--accent-strong); }
 .closing-table td strong { color: var(--text); }
 .closing-table td.positive,.closing-mobile-card .positive { color: var(--green); }
 .closing-table td.negative,.closing-mobile-card .negative { color: var(--red); }
-.closing-month-link { padding: 0; border: 0; color: var(--text); background: transparent; cursor: pointer; text-align: left; font: inherit; font-size: 11px; font-weight: 700; }
+.closing-month-link { padding: 0; border: 0; color: var(--text); background: transparent; cursor: pointer; text-align: left; font: inherit; font-size: 13px; font-weight: 700; }
 .closing-month-link:hover { color: var(--accent-strong); text-decoration: underline; }
-.closing-table td:nth-child(2) small { display: block; margin-top: 2px; color: var(--text-faint); font-size: 9px; }
-.closing-status { display: inline-flex; align-items: center; gap: 4px; padding: 4px 7px; border-radius: 99px; font-size: 10px; font-weight: 650; }
+.closing-table td:nth-child(2) small { display: block; margin-top: 2px; color: var(--text-faint); font-size: 11px; }
+.closing-status { display: inline-flex; align-items: center; gap: 5px; padding: 5px 9px; border-radius: 99px; font-size: 12px; font-weight: 650; }
 .closing-status.open { color: var(--amber); background: var(--amber-soft); }
 .closing-status.closed { color: var(--green); background: var(--green-soft); }
 .closing-actions { display: flex; align-items: center; gap: 5px; }
-.closing-table .compact,.closing-mobile-card .compact,.closing-dialog-actions .compact { min-height: 29px; padding-inline: 9px; font-size: 10px; }
+.closing-table .compact,.closing-mobile-card .compact,.closing-dialog-actions .compact { min-height: 32px; padding-inline: 11px; font-size: 12px; }
 .closing-history-footer { min-height: 49px; display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 9px 15px; color: var(--text-faint); font-size: 10px; }
 .closing-history-footer > div { display: flex; align-items: center; gap: 8px; }
 .closing-history-footer strong { color: var(--text-soft); }
