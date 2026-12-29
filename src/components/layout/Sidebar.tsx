@@ -53,9 +53,9 @@ export function Sidebar({
           <span className="brand-mark">F</span>
           <span className="sidebar-brand-copy">
             <strong>
-              Fllatech<span> •</span>
+              FllaMoney<span> •</span>
             </strong>
-            <small>Finance SaaS</small>
+            <small>Gestão Financeira</small>
           </span>
         </a>
         <button

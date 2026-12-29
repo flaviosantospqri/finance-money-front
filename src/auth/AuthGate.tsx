@@ -25,7 +25,7 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
 }
 
 function AuthFrame({ title, children }: { title: string; children: ReactNode }) {
-  return <main className="auth-root"><div className="auth-card"><div className="auth-brand"><span className="auth-mark">F</span><div><strong>Fllatech</strong><small>Finance</small></div></div><h1>{title}</h1>{children}</div></main>
+  return <main className="auth-root"><div className="auth-card"><div className="auth-brand"><span className="auth-mark">R$</span><div><strong>FllaMoney</strong><small>Gestão Financeira</small></div></div><h1>{title}</h1>{children}</div></main>
 }
 
 function Login({ onSecondFactor, onLoggedIn }: { onSecondFactor: () => void; onLoggedIn: () => void }) {
