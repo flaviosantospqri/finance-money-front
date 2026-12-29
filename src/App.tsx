@@ -17,6 +17,7 @@ import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { FinancialClosingsPage } from './pages/financial-closings/FinancialClosingsPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
 import { ReportEmissionPage } from './pages/reports/ReportEmissionPage';
+import { ComparisonCreatePage } from './pages/reports/ComparisonCreatePage';
 import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { demoTransactions } from './data/demoTransactions';
@@ -39,6 +40,7 @@ const pageRoutes: Record<PageKey, string> = {
   closing: '/closing',
   reports: '/reports',
   'report-emission': '/reports/emit',
+  'report-comparison': '/reports/compare',
   settings: '/settings',
   profile: '/profile',
 };
@@ -214,8 +216,9 @@ function App() {
         {activePage === 'investments' && <InvestmentsPage month={month} />}
         {activePage === 'investment-evolution' && <InvestmentEvolutionPage />}
         {activePage === 'closing' && <FinancialClosingsPage responsible={profile.name} onEditMonth={editClosingMonth} />}
-        {activePage === 'reports' && <ReportsPage onCreateReport={() => navigate('report-emission')} />}
+        {activePage === 'reports' && <ReportsPage onCreateReport={() => navigate('report-emission')} onCompare={() => navigate('report-comparison')} />}
         {activePage === 'report-emission' && <ReportEmissionPage onBack={() => navigate('reports')} />}
+        {activePage === 'report-comparison' && <ComparisonCreatePage onBack={() => navigate('reports')} />}
         {activePage === 'profile' && (
           <ProfilePage profile={profile} onSave={setProfile} />
         )}

@@ -27,7 +27,7 @@ const reportCards = [
   },
 ];
 
-export function ReportsPage({ onCreateReport }: { onCreateReport: () => void }) {
+export function ReportsPage({ onCreateReport, onCompare }: { onCreateReport: () => void; onCompare: () => void }) {
   return (
     <main className="page-content reports-page">
       <section className="reports-entry-grid" aria-label="Áreas de relatórios">
@@ -43,14 +43,14 @@ export function ReportsPage({ onCreateReport }: { onCreateReport: () => void }) 
               <button
                 className={card.emphasis ? 'primary-button' : 'secondary-button'}
                 type="button"
-                disabled={!card.emphasis}
-                onClick={card.emphasis ? onCreateReport : undefined}
-                aria-label={card.emphasis ? card.action : `${card.action}. Indisponível nesta etapa.`}
-                title={card.emphasis ? undefined : 'Disponível em uma próxima etapa'}
+                onClick={card.emphasis ? onCreateReport : card.title === 'Comparar períodos' ? onCompare : undefined}
+                disabled={card.title === 'Compartilhar relatórios'}
+                aria-label={card.title === 'Compartilhar relatórios' ? `${card.action}. Indisponível nesta etapa.` : card.action}
+                title={card.title === 'Compartilhar relatórios' ? 'Disponível em uma próxima etapa' : undefined}
               >
                 {card.action}<Icon name="chevron-right" size={15} />
               </button>
-              {!card.emphasis && <small>Disponível em uma próxima etapa</small>}
+              {card.title === 'Compartilhar relatórios' && <small>Disponível em uma próxima etapa</small>}
             </div>
           </article>
         ))}
