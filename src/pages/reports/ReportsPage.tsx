@@ -1,4 +1,7 @@
+import { useState } from 'react';
 import { Icon } from '../../components/ui/Icon';
+
+type SavedComparison = { id: string; name: string; kind: string; a: { start: string; end: string }; b: { start: string; end: string }; savedAt: string };
 
 const reportCards = [
   {
@@ -28,6 +31,7 @@ const reportCards = [
 ];
 
 export function ReportsPage({ onCreateReport, onCompare }: { onCreateReport: () => void; onCompare: () => void }) {
+  const [saved] = useState<SavedComparison[]>(() => { try { return JSON.parse(localStorage.getItem('fllatech-report-comparisons') ?? '[]') as SavedComparison[]; } catch { return []; } });
   return (
     <main className="page-content reports-page">
       <section className="reports-entry-grid" aria-label="Áreas de relatórios">
@@ -59,17 +63,18 @@ export function ReportsPage({ onCreateReport, onCompare }: { onCreateReport: () 
       <section className="reports-recent panel" aria-labelledby="reports-recent-title">
         <header>
           <h2 id="reports-recent-title">Relatórios recentes</h2>
-          <button className="reports-view-all" type="button" disabled title="Ainda não há relatórios para listar">
+          <button className="reports-view-all" type="button" disabled={saved.length===0} title={saved.length===0?'Ainda não há relatórios para listar':undefined}>
             Ver todos os relatórios<Icon name="chevron-right" size={14} />
           </button>
         </header>
-        <div className="reports-empty-state">
+        {saved.length===0&&<div className="reports-empty-state">
           <span className="reports-empty-icon"><Icon name="file-report" size={19} /></span>
           <div>
             <strong>Nenhum relatório recente</strong>
             <p>Documentos e comparações aparecerão aqui quando essas funcionalidades estiverem disponíveis.</p>
           </div>
-        </div>
+        </div>}
+        {saved.map(item=><article className="reports-comparison-history" key={item.id}><span className="reports-entry-icon"><Icon name="compare" size={17}/></span><div><strong>{item.name}</strong><p>{item.kind} · {item.a.start} – {item.a.end} × {item.b.start} – {item.b.end}</p><small>Salva em {new Date(item.savedAt).toLocaleString('pt-BR')}</small></div></article>)}
       </section>
     </main>
   );
