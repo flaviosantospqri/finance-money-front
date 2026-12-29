@@ -39,6 +39,10 @@ const pageTitles: Record<PageKey, { title: string; subtitle: string }> = {
     title: 'Relatórios',
     subtitle: 'Consulte, analise e gere documentos a partir dos seus dados financeiros.',
   },
+  'report-emission': {
+    title: 'Emissão de relatórios',
+    subtitle: 'Configure os dados e exporte relatórios financeiros do Livro Caixa.',
+  },
   settings: {
     title: 'Configurações',
     subtitle: 'Gerencie as preferências da sua conta',
@@ -84,7 +88,7 @@ export function TopHeader({
         <p>{heading.subtitle}</p>
       </div>
       <div className="header-actions">
-        {!['dashboard', 'profile', 'cash-book', 'investment-evolution', 'repasses'].includes(activePage) && (
+        {!['dashboard', 'profile', 'cash-book', 'investment-evolution', 'repasses', 'report-emission'].includes(activePage) && (
           <DatePicker
             mode="month"
             ariaLabel="Selecionar mês do relatório"

@@ -75,7 +75,7 @@ export function Sidebar({
         <nav className="main-navigation" aria-label="Menu principal">
           {navigation.map((item) => {
             const isInvestmentsParent = item.key === 'investments';
-            const isActive = activePage === item.key || (isInvestmentsParent && activePage === 'investment-evolution');
+            const isActive = activePage === item.key || (isInvestmentsParent && activePage === 'investment-evolution') || (item.key === 'reports' && activePage === 'report-emission');
             return (
               <div className="nav-group" key={item.key}>
                 <button

@@ -30,5 +30,6 @@ export type PageKey =
   | 'investment-evolution'
   | 'closing'
   | 'reports'
+  | 'report-emission'
   | 'settings'
   | 'profile';

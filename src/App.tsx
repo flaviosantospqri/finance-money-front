@@ -16,6 +16,7 @@ import { InvestmentEvolutionPage } from './pages/investment-evolution/Investment
 import { DashboardPage } from './pages/dashboard/DashboardPage';
 import { FinancialClosingsPage } from './pages/financial-closings/FinancialClosingsPage';
 import { ReportsPage } from './pages/reports/ReportsPage';
+import { ReportEmissionPage } from './pages/reports/ReportEmissionPage';
 import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { demoTransactions } from './data/demoTransactions';
@@ -37,6 +38,7 @@ const pageRoutes: Record<PageKey, string> = {
   'investment-evolution': '/investment-evolution',
   closing: '/closing',
   reports: '/reports',
+  'report-emission': '/reports/emit',
   settings: '/settings',
   profile: '/profile',
 };
@@ -212,7 +214,8 @@ function App() {
         {activePage === 'investments' && <InvestmentsPage month={month} />}
         {activePage === 'investment-evolution' && <InvestmentEvolutionPage />}
         {activePage === 'closing' && <FinancialClosingsPage responsible={profile.name} onEditMonth={editClosingMonth} />}
-        {activePage === 'reports' && <ReportsPage />}
+        {activePage === 'reports' && <ReportsPage onCreateReport={() => navigate('report-emission')} />}
+        {activePage === 'report-emission' && <ReportEmissionPage onBack={() => navigate('reports')} />}
         {activePage === 'profile' && (
           <ProfilePage profile={profile} onSave={setProfile} />
         )}
@@ -226,6 +229,7 @@ function App() {
           'investment-evolution',
           'closing',
           'reports',
+          'report-emission',
           'profile',
         ].includes(activePage) && <PlaceholderPage page={activePage} />}
       </div>

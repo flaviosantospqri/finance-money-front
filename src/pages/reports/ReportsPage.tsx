@@ -27,7 +27,7 @@ const reportCards = [
   },
 ];
 
-export function ReportsPage() {
+export function ReportsPage({ onCreateReport }: { onCreateReport: () => void }) {
   return (
     <main className="page-content reports-page">
       <section className="reports-entry-grid" aria-label="Áreas de relatórios">
@@ -43,13 +43,14 @@ export function ReportsPage() {
               <button
                 className={card.emphasis ? 'primary-button' : 'secondary-button'}
                 type="button"
-                disabled
-                aria-label={`${card.action}. Indisponível nesta etapa.`}
-                title="Disponível em uma próxima etapa"
+                disabled={!card.emphasis}
+                onClick={card.emphasis ? onCreateReport : undefined}
+                aria-label={card.emphasis ? card.action : `${card.action}. Indisponível nesta etapa.`}
+                title={card.emphasis ? undefined : 'Disponível em uma próxima etapa'}
               >
                 {card.action}<Icon name="chevron-right" size={15} />
               </button>
-              <small>Disponível em uma próxima etapa</small>
+              {!card.emphasis && <small>Disponível em uma próxima etapa</small>}
             </div>
           </article>
         ))}
