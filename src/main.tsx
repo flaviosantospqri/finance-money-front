@@ -3,9 +3,10 @@ import { createRoot } from 'react-dom/client'
 import './index.css'
 import 'react-day-picker/style.css'
 import App from './App.tsx'
+import { AuthGate } from './auth/AuthGate.tsx'
 
 createRoot(document.getElementById('root')!).render(
   <StrictMode>
-    <App />
+    <AuthGate>{user => <App authUser={user} />}</AuthGate>
   </StrictMode>,
 )

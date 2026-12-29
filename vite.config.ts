@@ -11,7 +11,7 @@ export default defineConfig(({ mode }) => {
         '/api': {
           target: env.VITE_API_PROXY_TARGET ?? 'http://localhost:3000',
           changeOrigin: true,
-          rewrite: (path) => path.replace(/^\/api/, ''),
+          rewrite: (path) => path.startsWith('/api/auth/') ? path : path.replace(/^\/api/, ''),
         },
       },
     },

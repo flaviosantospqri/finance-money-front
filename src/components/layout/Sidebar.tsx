@@ -8,6 +8,7 @@ type SidebarProps = {
   isOpen: boolean;
   onNavigate: (page: PageKey) => void;
   profile: UserProfile;
+  onLogout: () => void;
 };
 
 const navigation: { key: PageKey; label: string; icon: IconName }[] = [
@@ -25,6 +26,7 @@ export function Sidebar({
   isOpen,
   onNavigate,
   profile,
+  onLogout,
 }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
 
@@ -118,7 +120,7 @@ export function Sidebar({
               <small>{profile.email}</small>
             </span>
           </button>
-          <button className="icon-button logout-button" aria-label="Sair">
+          <button className="icon-button logout-button" aria-label="Sair" onClick={onLogout}>
             <Icon name="logout" size={16} />
           </button>
         </div>

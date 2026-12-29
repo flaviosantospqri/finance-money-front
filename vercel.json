@@ -1,6 +1,14 @@
 {
   "rewrites": [
     {
+      "source": "/api/auth/:path*",
+      "destination": "https://finance-money-back.onrender.com/api/auth/:path*"
+    },
+    {
+      "source": "/api/:path*",
+      "destination": "https://finance-money-back.onrender.com/:path*"
+    },
+    {
       "source": "/(.*)",
       "destination": "/index.html"
     }

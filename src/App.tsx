@@ -25,6 +25,7 @@ import { demoTransactions } from './data/demoTransactions';
 import { usePersistentState } from './lib/usePersistentState';
 import type { PageKey, Transaction, UserProfile } from './types';
 import './App.css';
+import { authClient } from './auth/authClient';
 
 type DrawerState = {
   mode: 'create' | 'edit' | 'view';
@@ -83,7 +84,7 @@ function loadProfile(): UserProfile {
   }
 }
 
-function App() {
+function App({ authUser }: { authUser: { name: string; email: string } }) {
   const [activePage, setActivePage] = useState<PageKey>(loadInitialPage);
   const [historyEntryId, setHistoryEntryId] = useState<string | null>(null);
   const [transactions, setTransactions] = useState(demoTransactions);
@@ -95,7 +96,16 @@ function App() {
   });
   const [theme, setTheme] = usePersistentState<'light' | 'dark'>('fllatech-money-theme', 'light');
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [profile, setProfile] = useState<UserProfile>(loadProfile);
+  const [profile, setProfile] = useState<UserProfile>(() => ({ ...loadProfile(), name: authUser.name, email: authUser.email }));
+
+  async function logout() {
+    await authClient.signOut();
+    try {
+      for (const key of Object.keys(localStorage)) {
+        if (key.startsWith('fllatech-money-') && key !== 'fllatech-money-theme') localStorage.removeItem(key);
+      }
+    } catch { /* Session revocation still works if local storage is unavailable. */ }
+  }
 
   useEffect(() => {
     try {
@@ -185,6 +195,7 @@ function App() {
         isOpen={sidebarOpen}
         onNavigate={navigate}
         profile={profile}
+        onLogout={logout}
       />
       <div className="app-main">
         <TopHeader
