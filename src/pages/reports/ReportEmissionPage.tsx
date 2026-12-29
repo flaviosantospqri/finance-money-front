@@ -73,7 +73,20 @@ export function ReportEmissionPage({ onBack }: { onBack: () => void }) {
 
   const activeAccounts = options?.accounts ?? [];
   const topCategories = useMemo(() => (options?.categories ?? []).filter(category => !category.parentCategoryId && (reportType === 'income' ? category.nature === 'income' : reportType === 'expense' ? category.nature === 'expense' : true)), [options, reportType]);
+  const allSubcategoryCount = (options?.categories ?? []).filter(category => category.parentCategoryId).length;
   const subcategories = useMemo(() => (options?.categories ?? []).filter(category => category.parentCategoryId && categoryIds.includes(category.parentCategoryId)), [options, categoryIds]);
+  const subcategoryDisabled = loadingOptions || !subcategories.length;
+  const subcategoryHelper = loadingOptions
+    ? 'Carregando subcategorias...'
+    : optionsError
+      ? 'Não foi possível carregar as subcategorias.'
+      : allSubcategoryCount === 0
+        ? 'Ainda não existem subcategorias cadastradas.'
+        : !categoryIds.length
+          ? 'Selecione uma categoria principal para carregar as subcategorias.'
+          : subcategories.length === 0
+            ? 'As categorias selecionadas não possuem subcategorias cadastradas.'
+            : undefined;
   const categoryOptions: MultiSelectOption[] = topCategories.map(category => ({ id: category.id, label: category.name, detail: category.nature === 'income' ? 'Receita' : 'Despesa' }));
   const subcategoryOptions: MultiSelectOption[] = subcategories.map(category => ({ id: category.id, label: category.name, detail: category.parentCategoryName ?? undefined }));
   const accountOptions: MultiSelectOption[] = activeAccounts.map(account => ({ id: account.id, label: account.name, detail: account.active ? account.institution ?? undefined : 'Inativa' }));
@@ -149,7 +162,7 @@ export function ReportEmissionPage({ onBack }: { onBack: () => void }) {
         <section className="report-config-panel panel"><div className="report-config-header"><div className="report-section-heading"><h2>Personalizar informações</h2><p>Refine os filtros e defina o nível de detalhe do relatório.</p></div><button className="report-clear-filters" type="button" onClick={clearFilters}>Limpar filtros</button></div>
           {reportType !== 'balance' && <div className="report-filters-grid">
             <MultiSelectField label="Categoria" placeholder="Buscar categoria..." options={categoryOptions} selectedIds={categoryIds} onToggle={toggleCategory} onClear={() => { setCategoryIds([]); setSubcategoryIds([]); }} emptyText={loadingOptions ? 'Carregando categorias...' : 'Nenhuma categoria encontrada.'} selectionLabel={`(${selectedCategoryNames.length})`} />
-            <MultiSelectField label="Subcategoria" placeholder={categoryIds.length ? 'Buscar subcategoria...' : 'Selecione uma categoria'} options={subcategoryOptions} selectedIds={subcategoryIds} onToggle={id => setSubcategoryIds(currentIds => currentIds.includes(id) ? currentIds.filter(item => item !== id) : [...currentIds, id])} onClear={() => setSubcategoryIds([])} emptyText={categoryIds.length ? 'Nenhuma subcategoria encontrada.' : 'Selecione uma categoria principal.'} selectionLabel={`(${subcategoryIds.length})`} />
+            <MultiSelectField label="Subcategoria" placeholder={subcategoryDisabled ? 'Sem opções disponíveis' : 'Buscar subcategoria...'} options={subcategoryOptions} selectedIds={subcategoryIds} onToggle={id => setSubcategoryIds(currentIds => currentIds.includes(id) ? currentIds.filter(item => item !== id) : [...currentIds, id])} onClear={() => setSubcategoryIds([])} emptyText="Nenhuma subcategoria corresponde à busca." selectionLabel={`(${subcategoryIds.length})`} disabled={subcategoryDisabled} helperText={subcategoryHelper} />
             <label className="report-filter-text"><span>Estabelecimento / Descrição</span><div><Icon name="search" size={15} /><input type="search" placeholder="Buscar nos lançamentos..." value={search} onChange={event => setSearch(event.target.value)} /></div></label>
             <MultiSelectField label="Conta" placeholder="Buscar conta..." options={accountOptions} selectedIds={accountIds ?? []} allSelected={accountIds === null} allLabel="Todas as contas" onToggle={toggleAccount} onClear={() => setAccountIds(null)} emptyText="Nenhuma conta encontrada." selectionLabel={accountIds === null ? undefined : `(${accountIds.length})`} />
           </div>}

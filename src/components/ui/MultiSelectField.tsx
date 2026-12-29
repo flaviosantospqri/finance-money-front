@@ -14,11 +14,14 @@ type MultiSelectFieldProps = {
   allSelected?: boolean;
   allLabel?: string;
   selectionLabel?: string;
+  disabled?: boolean;
+  helperText?: string;
 };
 
 export function MultiSelectField({
   label, placeholder, options, selectedIds, onToggle, onClear, emptyText,
   allSelected = false, allLabel = 'Todas', selectionLabel,
+  disabled = false, helperText,
 }: MultiSelectFieldProps) {
   const [open, setOpen] = useState(false);
   const [search, setSearch] = useState('');
@@ -36,16 +39,19 @@ export function MultiSelectField({
     return () => { document.removeEventListener('mousedown', dismiss); document.removeEventListener('keydown', onKeyDown); };
   }, []);
 
-  return <div className={`multi-select-field ${open ? 'multi-select-open' : ''}`} ref={root}>
+  useEffect(() => { if (disabled) setOpen(false); }, [disabled]);
+
+  return <div className={`multi-select-field ${open ? 'multi-select-open' : ''} ${disabled ? 'multi-select-disabled' : ''}`} ref={root}>
     <div className="multi-select-heading"><label>{label}{!allSelected && selectionLabel && <span>{selectionLabel}</span>}</label>{(allSelected || selected.length > 0) && <button type="button" onClick={() => { onClear(); setSearch(''); }}>Limpar</button>}</div>
-    <div className="multi-select-control" onClick={() => setOpen(true)}>
+    <div className="multi-select-control" aria-disabled={disabled} onClick={() => { if (!disabled) setOpen(true); }}>
       <div className="multi-select-chips">
         {allSelected && <span className="multi-select-chip multi-select-all-chip">{allLabel}</span>}
         {!allSelected && selected.map(option => <span className="multi-select-chip" key={option.id}>{option.label}<button type="button" aria-label={`Remover ${option.label}`} onClick={event => { event.stopPropagation(); onToggle(option.id); }}><Icon name="close" size={12} /></button></span>)}
-        <input aria-label={`Buscar ${label.toLocaleLowerCase('pt-BR')}`} type="search" placeholder={allSelected || selected.length ? 'Adicionar...' : placeholder} value={search} onChange={event => { setSearch(event.target.value); setOpen(true); }} onFocus={() => setOpen(true)} />
+        <input aria-label={`Buscar ${label.toLocaleLowerCase('pt-BR')}`} type="search" placeholder={allSelected || selected.length ? 'Adicionar...' : placeholder} value={search} disabled={disabled} onChange={event => { setSearch(event.target.value); setOpen(true); }} onFocus={() => { if (!disabled) setOpen(true); }} />
       </div>
-      <button className="multi-select-chevron" type="button" aria-label={`${open ? 'Fechar' : 'Abrir'} opções de ${label.toLocaleLowerCase('pt-BR')}`} aria-expanded={open} onClick={event => { event.stopPropagation(); setOpen(current => !current); }}><Icon name="chevron" size={15} /></button>
+      <button className="multi-select-chevron" type="button" disabled={disabled} aria-label={`${open ? 'Fechar' : 'Abrir'} opções de ${label.toLocaleLowerCase('pt-BR')}`} aria-expanded={open} onClick={event => { event.stopPropagation(); if (!disabled) setOpen(current => !current); }}><Icon name="chevron" size={15} /></button>
     </div>
+    {helperText && <small className="multi-select-helper">{helperText}</small>}
     {open && <div className="multi-select-menu" role="listbox" aria-label={label} aria-multiselectable="true">
       <div className="multi-select-menu-top"><span>{allSelected ? allLabel : `${selected.length} selecionado${selected.length === 1 ? '' : 's'}`}</span><button type="button" onClick={() => { onClear(); setSearch(''); }}>Limpar seleção</button></div>
       <div className="multi-select-options">{filtered.map(option => {
