@@ -1475,6 +1475,7 @@ button { color: inherit; }
 .report-period-fields select { width: 200px; }
 .comparison-ranges { display: grid; grid-template-columns: minmax(0,1fr) minmax(0,1fr); gap: 16px; margin-top: 16px; }
 .comparison-wizard { position: relative; z-index: 2; overflow: visible !important; }
+.comparison-wizard > .primary-button, .comparison-wizard > .secondary-button { margin-top: 12px; }
 .comparison-range-card { position: relative; overflow: visible; }
 .comparison-range-card .date-picker-popover { left: 0; right: auto; z-index: 100; }
 .comparison-range-card { min-width: 0; padding: 16px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-muted); }
