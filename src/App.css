@@ -465,7 +465,7 @@ button { color: inherit; }
 .investment-evolution-comparison-legend span { display: inline-flex; align-items: center; gap: 5px; }
 .investment-evolution-comparison-legend i { width: 10px; height: 10px; display: inline-block; border-radius: 2px; }
 .investment-evolution-chart .recharts-tooltip-wrapper { z-index: 1000 !important; }
-.investment-year-tooltip { position: relative; z-index: 1001; width: min(270px, 75vw); max-height: min(360px, 55vh); overflow: auto; padding: 11px 12px; border: 1px solid var(--panel-border); border-radius: 9px; color: var(--text); background: var(--surface); box-shadow: 0 8px 24px rgb(0 0 0 / 24%); }
+.investment-year-tooltip { position: relative; z-index: 1001; width: min(270px, 75vw); max-height: min(360px, 55vh); overflow: auto; padding: 11px 12px; border: 1px solid var(--panel-border); border-radius: 10px; color: var(--text); background: var(--surface); box-shadow: 0 10px 30px rgb(16 24 40 / 18%); font-size: 11px; }
 .investment-year-tooltip-title { display: block; margin-bottom: 8px; font-size: 13px; }
 .investment-year-tooltip section + section { margin-top: 9px; padding-top: 8px; border-top: 1px solid var(--row-border); }
 .investment-year-tooltip h3 { margin: 0 0 5px; font-size: 12px; }
