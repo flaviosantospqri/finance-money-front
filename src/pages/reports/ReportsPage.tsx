@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { Icon } from '../../components/ui/Icon';
+import { getTenantStorageItem } from '../../lib/tenantStorage';
 
 type SavedComparison = { id: string; name: string; kind: string; a: { start: string; end: string }; b: { start: string; end: string }; savedAt: string };
 const formatDate = (date: string) => new Date(`${date}T00:00:00Z`).toLocaleDateString('pt-BR', { timeZone: 'UTC' });
@@ -32,7 +33,7 @@ const reportCards = [
 ];
 
 export function ReportsPage({ onCreateReport, onCompare, onViewAll, onOpenComparison }: { onCreateReport: () => void; onCompare: () => void; onViewAll: () => void; onOpenComparison: (id: string) => void }) {
-  const [saved] = useState<SavedComparison[]>(() => { try { return JSON.parse(localStorage.getItem('fllatech-report-comparisons') ?? '[]') as SavedComparison[]; } catch { return []; } });
+  const [saved] = useState<SavedComparison[]>(() => { try { return JSON.parse(getTenantStorageItem('fllatech-report-comparisons') ?? '[]') as SavedComparison[]; } catch { return []; } });
   return (
     <main className="page-content reports-page">
       <section className="reports-entry-grid" aria-label="Áreas de relatórios">

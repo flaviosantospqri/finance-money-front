@@ -23,11 +23,14 @@ import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { UsersPage } from './pages/users/UsersPage';
 import { RbacPage } from './pages/users/RbacPage';
+import { PlatformTenantsPage } from './pages/platform/PlatformTenantsPage';
+import { Icon } from './components/ui/Icon';
 import { demoTransactions } from './data/demoTransactions';
 import { usePersistentState } from './lib/usePersistentState';
 import type { PageKey, Transaction, UserProfile } from './types';
 import './App.css';
 import { authClient } from './auth/authClient';
+import { setTenantStorageItem } from './lib/tenantStorage';
 
 type DrawerState = {
   mode: 'create' | 'edit' | 'view';
@@ -88,7 +91,7 @@ function loadProfile(): UserProfile {
   }
 }
 
-function App({ authUser }: { authUser: { id: string; name: string; email: string; permissions: string[] } }) {
+function App({ authUser }: { authUser: { id: string; name: string; email: string; permissions: string[]; supportReadOnly?: boolean } }) {
   const [activePage, setActivePage] = useState<PageKey>(loadInitialPage);
   const [historyEntryId, setHistoryEntryId] = useState<string | null>(null);
   const [transactions, setTransactions] = useState(demoTransactions);
@@ -111,6 +114,13 @@ function App({ authUser }: { authUser: { id: string; name: string; email: string
   const pageAccessAllowed = !requiredPermission[activePage] || authUser.permissions.includes(requiredPermission[activePage]!);
 
   async function logout() {
+    const supportSessionId = sessionStorage.getItem('fllatech-platform-support-id');
+    if (supportSessionId) {
+      try { await fetch(`/api/platform/support-sessions/${supportSessionId}/end`, { method: 'POST', credentials: 'include' }); } catch { /* Server expiry still limits the session to 15 minutes. */ }
+      sessionStorage.removeItem('fllatech-platform-support');
+      sessionStorage.removeItem('fllatech-platform-support-token');
+      sessionStorage.removeItem('fllatech-platform-support-id');
+    }
     await authClient.signOut();
     try {
       for (const key of Object.keys(localStorage)) {
@@ -151,7 +161,7 @@ function App({ authUser }: { authUser: { id: string; name: string; email: string
 
   function editClosingMonth(period: string) {
     try {
-      localStorage.setItem('fllatech-money-cash-book-month', period);
+      setTenantStorageItem('fllatech-money-cash-book-month', period);
     } catch { /* The cash book still opens if browser storage is unavailable. */ }
     setMonth(period);
     navigate('cash-book');
@@ -200,6 +210,10 @@ function App({ authUser }: { authUser: { id: string; name: string; email: string
     );
   }
 
+  if (window.location.pathname.startsWith('/platform/')) {
+    return <PlatformTenantsPage operator={{ id: authUser.id, name: authUser.name, email: authUser.email }} />;
+  }
+
   return (
     <div className={`app-root theme-${theme}`}>
       <Sidebar
@@ -220,6 +234,7 @@ function App({ authUser }: { authUser: { id: string; name: string; email: string
           onNewTransaction={openCreateDrawer}
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
         />
+        {authUser.supportReadOnly && <div className="support-readonly-banner"><span><Icon name="eye" size={16} /> Modo de suporte somente leitura · as alterações estão bloqueadas pelo servidor.</span><button type="button" onClick={async () => { const id = sessionStorage.getItem('fllatech-platform-support-id'); if (id) await fetch(`/api/platform/support-sessions/${id}/end`, { method: 'POST', credentials: 'include' }); sessionStorage.removeItem('fllatech-platform-support'); sessionStorage.removeItem('fllatech-platform-support-token'); sessionStorage.removeItem('fllatech-platform-support-id'); window.location.assign('/platform/tenants'); }}>Encerrar acesso</button></div>}
 
         {!pageAccessAllowed ? <main className="page-content"><section className="panel" style={{ padding: 20 }}><h2>Acesso não autorizado</h2><p>Seu perfil não tem permissão para abrir esta área.</p></section></main> : <>
         {activePage === 'dashboard' && (

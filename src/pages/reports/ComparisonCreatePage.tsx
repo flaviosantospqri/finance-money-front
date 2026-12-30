@@ -4,6 +4,7 @@ import { Icon } from '../../components/ui/Icon';
 import { DatePicker } from '../../components/ui/DatePicker';
 import { MultiSelectField, type MultiSelectOption } from '../../components/ui/MultiSelectField';
 import { reportsApi, type ReportOptions, type ReportResult } from '../../features/reports/reportsApi';
+import { getTenantStorageItem, setTenantStorageItem } from '../../lib/tenantStorage';
 
 type Range = { start: string; end: string };
 type Indicator = 'income' | 'expense' | 'result' | 'closing' | 'movements';
@@ -55,9 +56,9 @@ export function ComparisonCreatePage({ onBack }: { onBack: () => void }) {
   }
   function conclude() {
     if (!result) return;
-    const history = JSON.parse(localStorage.getItem('fllatech-report-comparisons') ?? '[]') as { id: string }[];
+    const history = JSON.parse(getTenantStorageItem('fllatech-report-comparisons') ?? '[]') as { id: string }[];
     const id = crypto.randomUUID();
-    localStorage.setItem('fllatech-report-comparisons', JSON.stringify([{ id, name: name.trim() || `${kind}: ${fmtDate(a.start)} × ${fmtDate(b.start)}`, kind, a, b, indicators: selected, categories, subcategories, accounts, search, result, savedAt: new Date().toISOString() }, ...history].slice(0, 30)));
+    setTenantStorageItem('fllatech-report-comparisons', JSON.stringify([{ id, name: name.trim() || `${kind}: ${fmtDate(a.start)} × ${fmtDate(b.start)}`, kind, a, b, indicators: selected, categories, subcategories, accounts, search, result, savedAt: new Date().toISOString() }, ...history].slice(0, 30)));
     toast.success('Comparação salva no histórico.'); onBack();
   }
   const value = (r: ReportResult, id: Indicator) => id === 'income' ? money(r.totals.income) : id === 'expense' ? money(r.totals.expense) : id === 'result' ? money(r.totals.result) : id === 'closing' ? money(r.totals.closingBalance) : `${r.entries.length} lançamentos`;

@@ -4,24 +4,69 @@ import { authClient } from './authClient'
 import { passwordPolicyError } from './passwordPolicy'
 import './auth.css'
 
-type User = { id: string; name: string; email: string; role?: string; twoFactorEnabled?: boolean; permissions: string[] }
+type User = { id: string; name: string; email: string; role?: string; twoFactorEnabled?: boolean; permissions: string[]; supportReadOnly?: boolean }
+type Tenant = { tenantId: string; tenantName: string; tenantStatus: 'active' | 'suspended'; membershipId: string; roleId: string; roleName: string }
 
 export function AuthGate({ children }: { children: (user: User) => ReactNode }) {
   const { data: session, isPending, refetch } = authClient.useSession()
   const [pendingSecondFactor, setPendingSecondFactor] = useState(false)
   const [access, setAccess] = useState<{ id: string; permissions: string[] } | null>(null)
   const [accessError, setAccessError] = useState('')
+  const [tenantState, setTenantState] = useState<{ userId: string; items: Tenant[]; selectedId: string | null } | null>(null)
+  const [platformState, setPlatformState] = useState<{ userId: string; operator: { id: string; name: string; email: string } } | null>(null)
+  const [platformError, setPlatformError] = useState('')
+  const isPlatformRoute = window.location.pathname.startsWith('/platform/')
+
+  useEffect(() => {
+    const id = session?.user?.id
+    if (!id || isPlatformRoute) return
+    const controller = new AbortController()
+    const supportToken = sessionStorage.getItem('fllatech-platform-support-token')
+    if (supportToken) {
+      fetch('/api/platform/support-session/current', { credentials: 'include', signal: controller.signal, headers: { 'X-Support-Session': supportToken } })
+        .then(async response => { if (!response.ok) throw new Error('A sessão de suporte expirou ou foi encerrada.'); return response.json() as Promise<{ tenant: { id: string; name: string; status: 'active' | 'suspended' } }> })
+        .then(result => {
+          localStorage.setItem('fllatech-money-active-tenant', result.tenant.id)
+          setTenantState({ userId: id, items: [{ tenantId: result.tenant.id, tenantName: result.tenant.name, tenantStatus: 'active', membershipId: 'support-read-only', roleId: 'support-read-only', roleName: 'Suporte · somente leitura' }], selectedId: result.tenant.id })
+        })
+        .catch(error => { if (!controller.signal.aborted) { sessionStorage.removeItem('fllatech-platform-support-token'); sessionStorage.removeItem('fllatech-platform-support-id'); setAccessError(error instanceof Error ? error.message : 'A sessão de suporte não está mais disponível.') } })
+      return () => controller.abort()
+    }
+    fetch('/api/tenants/mine', { credentials: 'include', signal: controller.signal })
+      .then(async response => { if (!response.ok) throw new Error('Não foi possível carregar as organizações desta conta.'); return response.json() as Promise<Tenant[]> })
+      .then(items => {
+        const valid = items.filter(item => item.tenantStatus === 'active')
+        const selectedId = valid.length === 1 ? valid[0].tenantId : null
+        if (selectedId) localStorage.setItem('fllatech-money-active-tenant', selectedId)
+        else localStorage.removeItem('fllatech-money-active-tenant')
+        setTenantState({ userId: id, items: valid, selectedId })
+      })
+      .catch(error => { if (!controller.signal.aborted) setAccessError(error instanceof Error ? error.message : 'Não foi possível carregar as organizações.') })
+    return () => controller.abort()
+  }, [session?.user?.id, isPlatformRoute])
+
+  useEffect(() => {
+    const id = session?.user?.id
+    if (!id || !isPlatformRoute) return
+    const controller = new AbortController()
+    fetch('/api/platform/access/me', { credentials: 'include', signal: controller.signal })
+      .then(async response => { if (!response.ok) throw new Error(response.status === 403 ? 'Esta área é exclusiva a operadores autorizados da plataforma Fllatech.' : 'Não foi possível validar o acesso ao backoffice.'); return response.json() as Promise<{ id: string; name: string; email: string }> })
+      .then(operator => { if (!controller.signal.aborted) { setPlatformState({ userId: id, operator }); setPlatformError('') } })
+      .catch(error => { if (!controller.signal.aborted) setPlatformError(error instanceof Error ? error.message : 'Não foi possível validar o acesso ao backoffice.') })
+    return () => controller.abort()
+  }, [session?.user?.id, isPlatformRoute])
 
   useEffect(() => {
     const id = session?.user?.id
     if (!id) return
+    if (tenantState?.userId !== id || !tenantState.selectedId) return
     const controller = new AbortController()
     fetch('/api/access/me', { credentials: 'include', signal: controller.signal })
       .then(async response => { if (!response.ok) throw new Error('Não foi possível carregar suas permissões.'); return response.json() as Promise<{ permissions: string[] }> })
       .then(result => { setAccess({ id, permissions: result.permissions }); setAccessError('') })
       .catch(error => { if (!controller.signal.aborted) setAccessError(error instanceof Error ? error.message : 'Não foi possível carregar suas permissões.') })
     return () => controller.abort()
-  }, [session?.user?.id])
+  }, [session?.user?.id, tenantState?.userId, tenantState?.selectedId])
 
   if (window.location.pathname === '/reset-password') {
     return <PasswordReset token={new URLSearchParams(window.location.search).get('token') ?? ''} />
@@ -42,9 +87,18 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
 
   const user = session.user as Omit<User, 'permissions'>
   if (!user.twoFactorEnabled) return <EnrollSecondFactor onEnabled={() => void refetch()} />
+  if (isPlatformRoute) {
+    if (platformError) return <AuthFrame title="Acesso ao backoffice negado"><p className="auth-error" role="alert">{platformError}</p><a className="auth-primary auth-link" href="/">Voltar ao FllaMoney</a></AuthFrame>
+    if (platformState?.userId !== user.id) return <AuthFrame title="Validando acesso de plataforma"><p>Confirmando a autorização administrativa no servidor…</p></AuthFrame>
+    return <>{children({ ...user, name: platformState.operator.name, email: platformState.operator.email, permissions: ['platform.tenants.manage'] })}</>
+  }
+  if (tenantState?.userId !== user.id) return <AuthFrame title="Carregando organizações"><p>Validando seus vínculos ativos…</p></AuthFrame>
+  if (!tenantState.items.length) return <AuthFrame title="Nenhuma organização disponível"><p>Esta conta não possui vínculo ativo com uma organização. Solicite acesso ao administrador.</p>{user.role === 'admin' && <a className="auth-primary auth-link" href="/platform/tenants">Acessar Backoffice Fllatech</a>}<button className="auth-secondary" onClick={() => void authClient.signOut().then(() => refetch())}>Sair</button></AuthFrame>
+  if (!tenantState.selectedId) return <AuthFrame title="Escolha uma organização"><p>Selecione em qual organização deseja trabalhar. Os dados ficam isolados por organização.</p><div className="auth-form">{tenantState.items.map(tenant => <button key={tenant.tenantId} className="auth-secondary" onClick={() => { localStorage.setItem('fllatech-money-active-tenant', tenant.tenantId); setTenantState(current => current ? { ...current, selectedId: tenant.tenantId } : current) }}>{tenant.tenantName}<small> · {tenant.roleName}</small></button>)}</div><button className="auth-secondary" onClick={() => void authClient.signOut().then(() => refetch())}>Sair</button></AuthFrame>
   if (accessError) return <AuthFrame title="Falha ao verificar permissões"><p>{accessError}</p><button className="auth-secondary" onClick={() => window.location.reload()}>Tentar novamente</button></AuthFrame>
   if (!access || access.id !== user.id) return <AuthFrame title="Verificando permissões"><p>Carregando os acessos desta conta…</p></AuthFrame>
-  return <>{children({ ...user, permissions: access.permissions })}</>
+  const platformPermission = user.role === 'admin' ? ['platform.tenants.manage'] : []
+  return <>{children({ ...user, permissions: [...access.permissions, ...platformPermission], supportReadOnly: tenantState.items.some(item => item.roleId === 'support-read-only') })}</>
 }
 
 function AuthFrame({ title, children }: { title: string; children: ReactNode }) {

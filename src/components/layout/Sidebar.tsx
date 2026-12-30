@@ -110,6 +110,7 @@ export function Sidebar({
               </div>
             );
           })}
+          {permissions.includes('platform.tenants.manage') && <button className="nav-item" type="button" onClick={() => window.location.assign('/platform/tenants')}><Icon name="lock" size={16} /><span>Backoffice Fllatech</span></button>}
         </nav>
 
         <div className="sidebar-user">

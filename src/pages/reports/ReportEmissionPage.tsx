@@ -4,6 +4,7 @@ import { Icon } from '../../components/ui/Icon';
 import { MultiSelectField, type MultiSelectOption } from '../../components/ui/MultiSelectField';
 import { generateReportFile } from '../../features/reports/generateReportFile';
 import { reportsApi, type MovementDirection, type ReportBlock, type ReportFormat, type ReportOptions, type ReportType } from '../../features/reports/reportsApi';
+import { getTenantStorageItem, setTenantStorageItem } from '../../lib/tenantStorage';
 
 const reportTypes: { id: ReportType; label: string; description: string; icon: 'book' | 'arrow-down' | 'arrow-up' | 'cash' | 'trend' }[] = [
   { id: 'complete', label: 'Financeiro completo', description: 'Visão consolidada com receitas, despesas, saldos e resultado.', icon: 'book' },
@@ -137,8 +138,8 @@ export function ReportEmissionPage({ onBack }: { onBack: () => void }) {
         ...(search.trim() ? [`Descrição: ${search.trim()}`] : []),
       ];
       await generateReportFile(result, { type: reportType, typeLabel: reportTypeLabels[reportType], periodLabel: periodLabel(), startDate: dates.start, endDate: dates.end, blocks, format, direction: movementDirection, filters });
-      const savedReports = JSON.parse(localStorage.getItem('fllatech-generated-reports') ?? '[]') as unknown[];
-      localStorage.setItem('fllatech-generated-reports', JSON.stringify([{ id: crypto.randomUUID(), kind: 'report', name: `${reportTypeLabels[reportType]} — ${periodLabel()}`, reportType, periodLabel: periodLabel(), startDate: dates.start, endDate: dates.end, blocks, format, direction: movementDirection, filters, result, generatedAt: new Date().toISOString() }, ...savedReports].slice(0, 100)));
+      const savedReports = JSON.parse(getTenantStorageItem('fllatech-generated-reports') ?? '[]') as unknown[];
+      setTenantStorageItem('fllatech-generated-reports', JSON.stringify([{ id: crypto.randomUUID(), kind: 'report', name: `${reportTypeLabels[reportType]} — ${periodLabel()}`, reportType, periodLabel: periodLabel(), startDate: dates.start, endDate: dates.end, blocks, format, direction: movementDirection, filters, result, generatedAt: new Date().toISOString() }, ...savedReports].slice(0, 100)));
       toast.success(`${formatLabels[format]} gerado com ${result.entries.length} movimentações.`);
     } catch (error) {
       toast.error(error instanceof Error ? error.message : 'Não foi possível gerar o relatório. Tente novamente.');
