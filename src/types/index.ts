@@ -34,4 +34,5 @@ export type PageKey =
   | 'report-comparison'
   | 'report-history'
   | 'settings'
+  | 'users'
   | 'profile';

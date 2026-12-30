@@ -49,6 +49,10 @@ const pageTitles: Record<PageKey, { title: string; subtitle: string }> = {
     title: 'Configurações',
     subtitle: 'Gerencie as preferências da sua conta',
   },
+  users: {
+    title: 'Usuários',
+    subtitle: 'Consulte as contas cadastradas e acompanhe o acesso ao sistema',
+  },
   profile: {
     title: 'Meu perfil',
     subtitle: 'Atualize suas informações pessoais e foto de perfil',
@@ -90,7 +94,7 @@ export function TopHeader({
         <p>{heading.subtitle}</p>
       </div>
       <div className="header-actions">
-        {!['dashboard', 'profile', 'cash-book', 'investment-evolution', 'repasses', 'report-emission'].includes(activePage) && (
+        {!['dashboard', 'profile', 'cash-book', 'investment-evolution', 'repasses', 'report-emission', 'users'].includes(activePage) && (
           <DatePicker
             mode="month"
             ariaLabel="Selecionar mês do relatório"

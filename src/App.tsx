@@ -21,6 +21,7 @@ import { ComparisonCreatePage } from './pages/reports/ComparisonCreatePage';
 import { ReportsHistoryPage } from './pages/reports/ReportsHistoryPage';
 import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
+import { UsersPage } from './pages/users/UsersPage';
 import { demoTransactions } from './data/demoTransactions';
 import { usePersistentState } from './lib/usePersistentState';
 import type { PageKey, Transaction, UserProfile } from './types';
@@ -45,6 +46,7 @@ const pageRoutes: Record<PageKey, string> = {
   'report-comparison': '/reports/compare',
   'report-history': '/reports/history',
   settings: '/settings',
+  users: '/users',
   profile: '/profile',
 };
 
@@ -84,7 +86,7 @@ function loadProfile(): UserProfile {
   }
 }
 
-function App({ authUser }: { authUser: { name: string; email: string } }) {
+function App({ authUser }: { authUser: { id: string; name: string; email: string } }) {
   const [activePage, setActivePage] = useState<PageKey>(loadInitialPage);
   const [historyEntryId, setHistoryEntryId] = useState<string | null>(null);
   const [transactions, setTransactions] = useState(demoTransactions);
@@ -237,6 +239,7 @@ function App({ authUser }: { authUser: { name: string; email: string } }) {
         {activePage === 'profile' && (
           <ProfilePage profile={profile} onSave={setProfile} onLogout={logout} />
         )}
+        {activePage === 'users' && <UsersPage currentUserId={authUser.id} />}
         {![
           'dashboard',
           'cash-flow',
@@ -249,6 +252,7 @@ function App({ authUser }: { authUser: { name: string; email: string } }) {
           'reports',
           'report-emission',
           'report-history',
+          'users',
           'profile',
         ].includes(activePage) && <PlaceholderPage page={activePage} />}
       </div>

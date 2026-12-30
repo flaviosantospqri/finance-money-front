@@ -19,6 +19,7 @@ const navigation: { key: PageKey; label: string; icon: IconName }[] = [
   { key: 'investments', label: 'Investimentos', icon: 'investments' },
   { key: 'closing', label: 'Fechamento Financeiro', icon: 'closing' },
   { key: 'reports', label: 'Relatórios', icon: 'reports' },
+  { key: 'users', label: 'Usuários', icon: 'users' },
 ];
 
 export function Sidebar({

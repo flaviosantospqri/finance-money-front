@@ -1,4 +1,4 @@
-import { useState, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useState, type FormEvent, type ReactNode } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { authClient } from './authClient'
 import { passwordPolicyError } from './passwordPolicy'
@@ -12,6 +12,9 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
 
   if (window.location.pathname === '/reset-password') {
     return <PasswordReset token={new URLSearchParams(window.location.search).get('token') ?? ''} />
+  }
+  if (window.location.pathname === '/accept-invitation') {
+    return <AcceptInvitation />
   }
 
   if (isPending) return <AuthFrame title="Verificando acesso"><p>Validando sua sessão…</p></AuthFrame>
@@ -88,6 +91,70 @@ function PasswordReset({ token }: { token: string }) {
     finally { setBusy(false) }
   }
   return <AuthFrame title={done ? 'Senha definida' : 'Defina sua senha'}><p>{done ? 'Sua senha foi atualizada. Agora entre e configure o MFA.' : 'Use ao menos 8 caracteres com letras, números e símbolos.'}</p>{done ? <a className="auth-primary auth-link" href="/">Ir para o login</a> : <form className="auth-form" onSubmit={submit}><label>Nova senha<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} required /></label><label>Confirme a senha<input type="password" autoComplete="new-password" minLength={8} value={confirmation} onChange={e => setConfirmation(e.target.value)} required /></label>{error && <p className="auth-error" role="alert">{error}</p>}<button className="auth-primary" disabled={busy}>{busy ? 'Salvando…' : 'Definir senha'}</button></form>}</AuthFrame>
+}
+
+function AcceptInvitation() {
+  const params = new URLSearchParams(window.location.search)
+  const invitationToken = params.get('invitation') ?? ''
+  const resetToken = params.get('token') ?? ''
+  const [name, setName] = useState('')
+  const [email, setEmail] = useState('')
+  const [password, setPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [error, setError] = useState(() => !invitationToken || !resetToken
+    ? 'Este convite está incompleto. Solicite um novo link ao administrador.'
+    : '')
+  const [busy, setBusy] = useState(false)
+  const [done, setDone] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    if (!invitationToken || !resetToken) return () => { active = false }
+    fetch(`/api/users/invitations/validate?token=${encodeURIComponent(invitationToken)}`, { credentials: 'include' })
+      .then(async response => {
+        if (!response.ok) throw new Error('Este convite é inválido ou expirou. Solicite um novo link ao administrador.')
+        return await response.json() as { name: string; email: string }
+      })
+      .then(result => { if (active) { setName(result.name); setEmail(result.email) } })
+      .catch(reason => { if (active) setError(reason instanceof Error ? reason.message : 'Não foi possível validar o convite.') })
+    return () => { active = false }
+  }, [invitationToken, resetToken])
+
+  async function submit(event: FormEvent) {
+    event.preventDefault()
+    setError('')
+    const policyError = passwordPolicyError(password)
+    if (policyError) { setError(policyError); return }
+    if (password !== confirmation) { setError('A confirmação da senha não confere.'); return }
+    setBusy(true)
+    try {
+      const response = await fetch('/api/users/invitations/accept', {
+        method: 'POST',
+        credentials: 'include',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ invitationToken, resetToken, password }),
+      })
+      if (!response.ok) {
+        const body = await response.json().catch(() => null) as { message?: string } | null
+        throw new Error(body?.message || 'Não foi possível concluir o primeiro acesso.')
+      }
+      setDone(true)
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : 'Não foi possível concluir o primeiro acesso.')
+    } finally {
+      setBusy(false)
+    }
+  }
+
+  return <AuthFrame title={done ? 'Acesso ativado' : 'Conclua seu primeiro acesso'}>
+    <p>{done ? 'Sua senha foi definida. Entre com suas credenciais; a configuração de MFA será solicitada conforme as regras de acesso.' : name && email ? `Olá, ${name}. Convite enviado para ${email}. Defina sua senha para ativar a conta.` : 'Validando o convite…'}</p>
+    {done ? <a className="auth-primary auth-link" href="/">Ir para o login</a> : <form className="auth-form" onSubmit={submit}>
+      <label>Nova senha<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={event => setPassword(event.target.value)} required disabled={!name || busy} /></label>
+      <label>Confirme a senha<input type="password" autoComplete="new-password" minLength={8} value={confirmation} onChange={event => setConfirmation(event.target.value)} required disabled={!name || busy} /></label>
+      {error && <p className="auth-error" role="alert">{error}</p>}
+      <button className="auth-primary" disabled={!name || busy}>{busy ? 'Ativando conta…' : 'Definir senha e aceitar convite'}</button>
+    </form>}
+  </AuthFrame>
 }
 
 function SecondFactor({ onVerified, onBack }: { onVerified: () => void; onBack: () => void }) {
