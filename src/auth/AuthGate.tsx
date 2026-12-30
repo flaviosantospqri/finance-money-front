@@ -13,7 +13,8 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
   const [pendingSecondFactor, setPendingSecondFactor] = useState(false)
   const [access, setAccess] = useState<{ id: string; permissions: string[] } | null>(null)
   const [accessError, setAccessError] = useState('')
-  const [tenantState, setTenantState] = useState<{ userId: string; items: Tenant[]; selectedId: string | null } | null>(null)
+  const [tenantState, setTenantState] = useState<{ userId: string; items: Tenant[]; selectedId: string | null; pendingBilling: { status: string; reconciliationAvailable: boolean } | null } | null>(null)
+  const [tenantRetry, setTenantRetry] = useState(0)
   const [platformState, setPlatformState] = useState<{ userId: string; operator: { id: string; name: string; email: string } } | null>(null)
   const [platformError, setPlatformError] = useState('')
   const isPlatformRoute = window.location.pathname.startsWith('/platform/')
@@ -28,23 +29,41 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
         .then(async response => { if (!response.ok) throw new Error('A sessão de suporte expirou ou foi encerrada.'); return response.json() as Promise<{ tenant: { id: string; name: string; status: 'active' | 'suspended' } }> })
         .then(result => {
           localStorage.setItem('fllatech-money-active-tenant', result.tenant.id)
-          setTenantState({ userId: id, items: [{ tenantId: result.tenant.id, tenantName: result.tenant.name, tenantStatus: 'active', membershipId: 'support-read-only', roleId: 'support-read-only', roleName: 'Suporte · somente leitura' }], selectedId: result.tenant.id })
+          setTenantState({ userId: id, items: [{ tenantId: result.tenant.id, tenantName: result.tenant.name, tenantStatus: 'active', membershipId: 'support-read-only', roleId: 'support-read-only', roleName: 'Suporte · somente leitura' }], selectedId: result.tenant.id, pendingBilling: null })
         })
         .catch(error => { if (!controller.signal.aborted) { sessionStorage.removeItem('fllatech-platform-support-token'); sessionStorage.removeItem('fllatech-platform-support-id'); setAccessError(error instanceof Error ? error.message : 'A sessão de suporte não está mais disponível.') } })
       return () => controller.abort()
     }
-    fetch('/api/tenants/mine', { credentials: 'include', signal: controller.signal })
-      .then(async response => { if (!response.ok) throw new Error('Não foi possível carregar as organizações desta conta.'); return response.json() as Promise<Tenant[]> })
-      .then(items => {
+    setAccessError('')
+    void (async () => {
+      try {
+        const readTenants = async () => {
+          const response = await fetch('/api/tenants/mine', { credentials: 'include', signal: controller.signal })
+          const body = await response.json().catch(() => null) as Tenant[] | { message?: string } | null
+          if (!response.ok) throw new Error(body && !Array.isArray(body) && typeof body.message === 'string' ? body.message : `Não foi possível carregar as organizações (HTTP ${response.status}).`)
+          return Array.isArray(body) ? body : []
+        }
+        let items = await readTenants()
+        let pendingBilling: { status: string; reconciliationAvailable: boolean } | null = null
+        if (!items.some(item => item.tenantStatus === 'active')) {
+          const billingResponse = await fetch('/api/billing/me/status', { credentials: 'include', signal: controller.signal })
+          if (billingResponse.ok) {
+            const billing = await billingResponse.json() as { status?: string; tenantReady?: boolean; reconciliationAvailable?: boolean }
+            if (billing.tenantReady) items = await readTenants()
+            else if (billing.status && billing.status !== 'none') pendingBilling = { status: billing.status, reconciliationAvailable: billing.reconciliationAvailable !== false }
+          }
+        }
         const valid = items.filter(item => item.tenantStatus === 'active')
         const selectedId = valid.length === 1 ? valid[0].tenantId : null
         if (selectedId) localStorage.setItem('fllatech-money-active-tenant', selectedId)
         else localStorage.removeItem('fllatech-money-active-tenant')
-        setTenantState({ userId: id, items: valid, selectedId })
-      })
-      .catch(error => { if (!controller.signal.aborted) setAccessError(error instanceof Error ? error.message : 'Não foi possível carregar as organizações.') })
+        setTenantState({ userId: id, items: valid, selectedId, pendingBilling })
+      } catch (error) {
+        if (!controller.signal.aborted) setAccessError(error instanceof Error ? error.message : 'Não foi possível carregar as organizações.')
+      }
+    })()
     return () => controller.abort()
-  }, [session?.user?.id, isPlatformRoute])
+  }, [session?.user?.id, isPlatformRoute, tenantRetry])
 
   useEffect(() => {
     const id = session?.user?.id
@@ -99,6 +118,15 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
     return <>{children({ ...user, name: platformState.operator.name, email: platformState.operator.email, permissions: ['platform.tenants.manage'] })}</>
   }
   if (tenantState?.userId !== user.id) return <AuthFrame title="Carregando organizações"><p>Validando seus vínculos ativos…</p></AuthFrame>
+  if (!tenantState.items.length && tenantState.pendingBilling) {
+    const pending = ['pending', 'pending_payment'].includes(tenantState.pendingBilling.status)
+    const confirmationText = !tenantState.pendingBilling.reconciliationAvailable
+      ? 'Não foi possível consultar o Mercado Pago agora. A adesão foi preservada; não faça um novo pagamento. Tente verificar novamente em instantes.'
+      : pending
+        ? 'O Mercado Pago ainda não confirmou a cobrança inicial. O acesso será liberado após a confirmação; não é necessário criar outra conta.'
+        : `A adesão está com status “${tenantState.pendingBilling.status}”. Consulte o Mercado Pago ou retome a contratação antes de tentar novamente.`
+    return <AuthFrame title={pending ? 'Pagamento em confirmação' : 'Adesão não concluída'}><p>{confirmationText}</p><button className="auth-primary" onClick={() => { setTenantState(null); setTenantRetry(value => value + 1) }}>Verificar novamente</button><a className="auth-secondary auth-link" href="/contract">Voltar à contratação</a><button className="auth-secondary" onClick={() => void authClient.signOut().then(() => refetch())}>Sair</button></AuthFrame>
+  }
   if (!tenantState.items.length) return <AuthFrame title="Nenhuma organização disponível"><p>Esta conta não possui vínculo ativo com uma organização. Solicite acesso ao administrador.</p>{user.role === 'admin' && <a className="auth-primary auth-link" href="/platform/tenants">Acessar Backoffice Fllatech</a>}<button className="auth-secondary" onClick={() => void authClient.signOut().then(() => refetch())}>Sair</button></AuthFrame>
   if (!tenantState.selectedId) return <AuthFrame title="Escolha uma organização"><p>Selecione em qual organização deseja trabalhar. Os dados ficam isolados por organização.</p><div className="auth-form">{tenantState.items.map(tenant => <button key={tenant.tenantId} className="auth-secondary" onClick={() => { localStorage.setItem('fllatech-money-active-tenant', tenant.tenantId); setTenantState(current => current ? { ...current, selectedId: tenant.tenantId } : current) }}>{tenant.tenantName}<small> · {tenant.roleName}</small></button>)}</div><button className="auth-secondary" onClick={() => void authClient.signOut().then(() => refetch())}>Sair</button></AuthFrame>
   if (accessError) return <AuthFrame title="Falha ao verificar permissões"><p>{accessError}</p><button className="auth-secondary" onClick={() => window.location.reload()}>Tentar novamente</button></AuthFrame>
