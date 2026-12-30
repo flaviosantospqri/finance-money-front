@@ -11,6 +11,7 @@ type Signup = {
   amountCents: number; paymentStatus: string | null; paymentAt: string | null;
 };
 type Overview = { summary: { active: number; pending: number; attention: number; cancelled: number; mrrCents: number }; plans: Plan[]; signups: Signup[] };
+type ProviderHealth = { status: 'connected' | 'credentials_rejected' | 'provider_unavailable' | 'provider_request_rejected' | 'configuration_incomplete'; configuration: Record<string, boolean> };
 
 const currency = (cents: number) => new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(cents / 100);
 const date = (value: string) => new Intl.DateTimeFormat('pt-BR', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value));
@@ -30,12 +31,20 @@ export function PlatformBillingPage({ operator }: { operator: Operator }) {
   const [error, setError] = useState('');
   const [query, setQuery] = useState('');
   const [status, setStatus] = useState('all');
+  const [providerHealth, setProviderHealth] = useState<ProviderHealth | null>(null);
+  const [checkingProvider, setCheckingProvider] = useState(false);
 
   async function load() {
     setLoading(true); setError('');
     try { setData(await api<Overview>('/api/platform/billing/overview')); }
     catch (reason) { setError(reason instanceof Error ? reason.message : 'Falha ao carregar dados de cobrança.'); }
     finally { setLoading(false); }
+  }
+  async function checkProvider() {
+    setCheckingProvider(true); setProviderHealth(null);
+    try { setProviderHealth(await api<ProviderHealth>('/api/platform/billing/provider-health')); }
+    catch { setProviderHealth({ status: 'provider_unavailable', configuration: {} }); }
+    finally { setCheckingProvider(false); }
   }
   useEffect(() => { void load(); }, []);
 
@@ -57,6 +66,16 @@ export function PlatformBillingPage({ operator }: { operator: Operator }) {
     <main className="platform-main billing-main">
       <div className="platform-assurance"><Icon name="lock" size={17} /><span>Ambiente exclusivo Fllatech · MFA validada · dados de cobrança protegidos no servidor.</span></div>
       <header className="platform-heading billing-heading"><div><span className="users-eyebrow">BACKOFFICE FLLATECH</span><h1>Assinaturas &amp; Planos</h1><p>Acompanhe adesões, pagamentos e planos cadastrados. Tentativas incompletas aparecem aqui, sem criar um tenant ativo.</p></div></header>
+
+      <section className="billing-provider-check panel-like" aria-label="Conexão com Mercado Pago">
+        <div><h2>Conexão com Mercado Pago</h2><p>Verificação somente de leitura das variáveis do Render e da credencial da API.</p>
+          {providerHealth && <div className={`billing-provider-result ${providerHealth.status === 'connected' ? 'is-ok' : 'is-error'}`} role="status">
+            <strong>{providerHealth.status === 'connected' ? 'Credencial aceita' : providerHealth.status === 'credentials_rejected' ? 'Credencial recusada pelo Mercado Pago' : providerHealth.status === 'configuration_incomplete' ? 'Configuração incompleta no Render' : providerHealth.status === 'provider_request_rejected' ? 'Mercado Pago recusou a verificação' : 'Mercado Pago indisponível para verificação'}</strong>
+            {Object.keys(providerHealth.configuration).length > 0 && <small>Access Token: {providerHealth.configuration.accessToken ? 'configurado' : 'ausente'} · Segredo do webhook: {providerHealth.configuration.webhookSecret ? 'configurado' : 'ausente'} · Comprador de teste: {providerHealth.configuration.testPayerEmail ? 'configurado' : 'ausente'}</small>}
+          </div>}
+        </div>
+        <button className="secondary-button" disabled={checkingProvider} onClick={() => void checkProvider()}>{checkingProvider ? 'Verificando…' : 'Testar conexão'}</button>
+      </section>
 
       {error ? <div className="platform-state is-error" role="alert"><strong>Falha ao carregar assinaturas</strong><p>{error}</p><button className="secondary-button" onClick={() => void load()}>Tentar novamente</button></div> : loading || !data ? <div className="platform-state" role="status">Consultando adesões e assinaturas…</div> : <>
         <section className="platform-kpis billing-kpis" aria-label="Resumo de assinaturas">
