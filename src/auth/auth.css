@@ -13,6 +13,7 @@
 .auth-primary, .auth-secondary { width: 100%; min-height: 42px; border-radius: 8px; font-weight: 700; cursor: pointer; }
 .auth-primary { color: #151a21; background: #c9fa00; border: 1px solid #c9fa00; }
 .auth-primary:hover { background: #b5e300; }
+.auth-link { display: grid; place-items: center; text-decoration: none; }
 .auth-primary:disabled { opacity: .6; cursor: wait; }
 .auth-secondary { color: #f4f6f8; background: #222830; border: 1px solid #3a444f; }
 .auth-qr { display: flex; justify-content: center; margin: 24px auto; }

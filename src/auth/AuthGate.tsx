@@ -9,6 +9,10 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
   const { data: session, isPending, refetch } = authClient.useSession()
   const [pendingSecondFactor, setPendingSecondFactor] = useState(false)
 
+  if (window.location.pathname === '/reset-password') {
+    return <PasswordReset token={new URLSearchParams(window.location.search).get('token') ?? ''} />
+  }
+
   if (isPending) return <AuthFrame title="Verificando acesso"><p>Validando sua sessão…</p></AuthFrame>
   if (!session) {
     return pendingSecondFactor
@@ -33,6 +37,8 @@ function Login({ onSecondFactor, onLoggedIn }: { onSecondFactor: () => void; onL
   const [password, setPassword] = useState('')
   const [error, setError] = useState('')
   const [busy, setBusy] = useState(false)
+  const [forgot, setForgot] = useState(false)
+  const [notice, setNotice] = useState('')
 
   async function submit(event: FormEvent) {
     event.preventDefault()
@@ -47,7 +53,38 @@ function Login({ onSecondFactor, onLoggedIn }: { onSecondFactor: () => void; onL
     finally { setBusy(false) }
   }
 
-  return <AuthFrame title="Acessar sua conta"><p>Entre com suas credenciais para continuar.</p><form onSubmit={submit} className="auth-form"><label>E-mail<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label><label>Senha<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>{error && <p className="auth-error" role="alert">{error}</p>}<button className="auth-primary" disabled={busy}>{busy ? 'Entrando…' : 'Entrar'}</button></form></AuthFrame>
+  async function requestFirstAccess(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError(''); setNotice('')
+    try {
+      const result = await authClient.requestPasswordReset({ email: email.trim(), redirectTo: `${window.location.origin}/reset-password` })
+      if (result.error) setError('Não foi possível enviar o link. Confira o endereço e tente novamente.')
+      else setNotice('Se este endereço estiver cadastrado, enviaremos um link para definir sua senha.')
+    } catch { setError('Não foi possível enviar o link. Tente novamente.') }
+    finally { setBusy(false) }
+  }
+
+  return <AuthFrame title="Acessar sua conta"><p>Entre com suas credenciais para continuar.</p><form onSubmit={forgot ? requestFirstAccess : submit} className="auth-form"><label>E-mail<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>{!forgot && <label>Senha<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>}{error && <p className="auth-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}<button className="auth-primary" disabled={busy}>{busy ? 'Aguarde…' : forgot ? 'Enviar link de primeiro acesso' : 'Entrar'}</button><button type="button" className="auth-secondary" onClick={() => { setForgot(value => !value); setError(''); setNotice('') }}>{forgot ? 'Voltar ao login' : 'Primeiro acesso ou esqueci a senha'}</button></form></AuthFrame>
+}
+
+function PasswordReset({ token }: { token: string }) {
+  const [password, setPassword] = useState('')
+  const [confirmation, setConfirmation] = useState('')
+  const [error, setError] = useState('')
+  const [done, setDone] = useState(false)
+  const [busy, setBusy] = useState(false)
+  async function submit(event: FormEvent) {
+    event.preventDefault(); setError('')
+    if (!token) { setError('Este link está incompleto. Solicite outro link de primeiro acesso.'); return }
+    if (password.length < 12 || password !== confirmation) { setError('Use uma senha com pelo menos 12 caracteres e confirme-a corretamente.'); return }
+    setBusy(true)
+    try {
+      const result = await authClient.resetPassword({ token, newPassword: password })
+      if (result.error) setError('Este link expirou ou já foi usado. Solicite outro link.')
+      else setDone(true)
+    } catch { setError('Não foi possível atualizar a senha. Solicite outro link.') }
+    finally { setBusy(false) }
+  }
+  return <AuthFrame title={done ? 'Senha definida' : 'Defina sua senha'}><p>{done ? 'Sua senha foi atualizada. Agora entre e configure o MFA.' : 'Crie uma senha com pelo menos 12 caracteres para acessar o FllaMoney.'}</p>{done ? <a className="auth-primary auth-link" href="/">Ir para o login</a> : <form className="auth-form" onSubmit={submit}><label>Nova senha<input type="password" autoComplete="new-password" minLength={12} value={password} onChange={e => setPassword(e.target.value)} required /></label><label>Confirme a senha<input type="password" autoComplete="new-password" minLength={12} value={confirmation} onChange={e => setConfirmation(e.target.value)} required /></label>{error && <p className="auth-error" role="alert">{error}</p>}<button className="auth-primary" disabled={busy}>{busy ? 'Salvando…' : 'Definir senha'}</button></form>}</AuthFrame>
 }
 
 function SecondFactor({ onVerified, onBack }: { onVerified: () => void; onBack: () => void }) {
