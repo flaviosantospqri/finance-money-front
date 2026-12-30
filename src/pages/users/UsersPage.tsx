@@ -6,7 +6,7 @@ type UserRole = 'Administrador' | 'Usuário'
 type UserStatus = 'Ativo' | 'Inativo' | 'Convite pendente' | 'Convite expirado' | 'Convite não enviado'
 type ManagedUser = { id: string; name: string; email: string; role: UserRole; status: UserStatus; lastAccess: string | null }
 type InviteValues = { name: string; email: string; role: UserRole }
-type EditValues = { name: string; role: UserRole }
+type EditValues = { name: string; email: string; role: UserRole }
 type StatusChange = { user: ManagedUser; active: boolean }
 
 function formatLastAccess(value: string | null) {
@@ -21,7 +21,7 @@ async function apiRequest(url: string, init?: RequestInit) {
     ...init,
     headers: { ...(init?.body ? { 'Content-Type': 'application/json' } : {}), ...init?.headers },
   })
-  const result = await response.json().catch(() => null) as { users?: ManagedUser[]; message?: string | string[] } | null
+  const result = await response.json().catch(() => null) as { users?: ManagedUser[]; message?: string | string[]; pending?: boolean } | null
   if (!response.ok) {
     const message = Array.isArray(result?.message) ? result.message.join(' ') : result?.message
     throw new Error(message || 'Não foi possível concluir a operação.')
@@ -125,9 +125,19 @@ export function UsersPage({ currentUserId }: { currentUserId: string }) {
       await apiRequest(`/api/users/${encodeURIComponent(editTarget.id)}/profile`, {
         method: 'PATCH', body: JSON.stringify({ name: values.name, role: values.role === 'Administrador' ? 'admin' : 'user' }),
       })
+      const emailChanged = values.email.trim().toLowerCase() !== editTarget.email.toLowerCase()
+      let emailChangePending = false
+      if (emailChanged) {
+        const result = await apiRequest(`/api/users/${encodeURIComponent(editTarget.id)}/email-change`, {
+          method: 'POST', body: JSON.stringify({ email: values.email.trim() }),
+        })
+        emailChangePending = result?.pending === true
+      }
       await loadUsers()
       setEditTarget(null)
-      toast.success('Dados do usuário atualizados.')
+      toast.success(emailChangePending
+        ? 'Alterações salvas. Enviamos uma confirmação para o novo e-mail; ele só muda depois da verificação.'
+        : 'Dados do usuário atualizados.')
     } catch (reason) {
       toast.error(reason instanceof Error ? reason.message : 'Não foi possível salvar os dados do usuário.')
     } finally {
@@ -281,6 +291,7 @@ function InviteUserDialog({ initial, busy, onClose, onSubmit }: { initial: Invit
 
 function EditUserDialog({ user, busy, onClose, onSave, onStatusChange }: { user: ManagedUser; busy: boolean; onClose: () => void; onSave: (values: EditValues) => void; onStatusChange: (active: boolean) => void }) {
   const [name, setName] = useState(user.name)
+  const [email, setEmail] = useState(user.email)
   const [role, setRole] = useState<UserRole>(user.role)
   const [error, setError] = useState('')
   const [status, setStatus] = useState(user.status === 'Inativo' ? 'inactive' : user.status === 'Ativo' ? 'active' : 'pending')
@@ -289,7 +300,10 @@ function EditUserDialog({ user, busy, onClose, onSave, onStatusChange }: { user:
     ? name.trim().split(/\s+/).filter(Boolean).map(part => part[0]).filter((_, index, parts) => index === 0 || index === parts.length - 1).join('').toLocaleUpperCase('pt-BR')
     : name.trim().slice(0, 2).toLocaleUpperCase('pt-BR') || 'US'
   const editableStatus = user.status === 'Ativo' || user.status === 'Inativo'
-  return <div className="users-modal-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose() }}><section className="users-invite-modal" role="dialog" aria-modal="true" aria-labelledby="users-edit-title" onKeyDown={trapDialogTab}><header><div className="users-edit-heading"><span className="users-avatar">{initials}</span><div><p className="users-eyebrow">ACESSO E SEGURANÇA</p><h2 id="users-edit-title">Editar usuário</h2><p className="users-dialog-subtitle">Último acesso: {formatLastAccess(user.lastAccess)}</p></div></div><button className="icon-button" aria-label="Fechar" disabled={busy} onClick={onClose}>×</button></header><form onSubmit={event => { event.preventDefault(); if (name.trim().length < 2) { setError('Informe o nome completo do usuário.'); return } setError(''); onSave({ name: name.trim(), role }) }}><label>Nome completo<input value={name} onChange={event => setName(event.target.value)} required minLength={2} maxLength={100} autoComplete="name" autoFocus disabled={busy} /></label><label>E-mail corporativo<input type="email" value={user.email} readOnly aria-describedby="users-email-help" /><small id="users-email-help">O e-mail é usado para login. A alteração fica indisponível até haver um fluxo de verificação de endereço.</small></label><div className="users-edit-grid"><label>Perfil de acesso<select value={role} onChange={event => setRole(event.target.value as UserRole)} disabled={busy}><option>Usuário</option><option>Administrador</option></select></label><label>Status da conta<select value={status} disabled={!editableStatus || busy} onChange={event => { const next = event.target.value; setStatus(next); onStatusChange(next === 'active') }}><option value="active">Ativo</option><option value="inactive">Inativo</option>{!editableStatus && <option value="pending">{user.status}</option>}</select>{!editableStatus && <small>Contas com convite ainda não concluído não podem ser ativadas ou desativadas por aqui.</small>}</label></div>{role === 'Usuário' && <p className="users-role-note">O papel Usuário existe no RBAC atual, mas ainda não recebe acesso às áreas financeiras da aplicação.</p>}{error && <p className="users-form-error" role="alert">{error}</p>}<footer><button type="button" className="users-danger-link" disabled={busy || !editableStatus || user.status === 'Inativo'} onClick={() => onStatusChange(false)}><Icon name="lock-x" size={16} />Desativar usuário</button><div><button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Cancelar</button><button type="submit" className="primary-button" disabled={busy || (name.trim() === user.name && role === user.role)}><Icon name="check" size={15} />{busy ? 'Salvando…' : 'Salvar alterações'}</button></div></footer></form></section></div>
+  const normalizedEmail = email.trim().toLowerCase()
+  const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
+  const changed = name.trim() !== user.name || role !== user.role || normalizedEmail !== user.email.toLowerCase()
+  return <div className="users-modal-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose() }}><section className="users-invite-modal" role="dialog" aria-modal="true" aria-labelledby="users-edit-title" onKeyDown={trapDialogTab}><header><div className="users-edit-heading"><span className="users-avatar">{initials}</span><div><p className="users-eyebrow">ACESSO E SEGURANÇA</p><h2 id="users-edit-title">Editar usuário</h2><p className="users-dialog-subtitle">Último acesso: {formatLastAccess(user.lastAccess)}</p></div></div><button className="icon-button" aria-label="Fechar" disabled={busy} onClick={onClose}>×</button></header><form onSubmit={event => { event.preventDefault(); if (name.trim().length < 2) { setError('Informe o nome completo do usuário.'); return } if (!emailValid) { setError('Informe um e-mail válido.'); return } setError(''); onSave({ name: name.trim(), email: normalizedEmail, role }) }}><label>Nome completo<input value={name} onChange={event => setName(event.target.value)} required minLength={2} maxLength={100} autoComplete="name" autoFocus disabled={busy} /></label><label>E-mail corporativo<input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={254} autoComplete="email" disabled={busy} aria-describedby="users-email-help" /><small id="users-email-help">O novo endereço só será usado para login depois da confirmação enviada para ele.</small></label><div className="users-edit-grid"><label>Perfil de acesso<select value={role} onChange={event => setRole(event.target.value as UserRole)} disabled={busy}><option>Usuário</option><option>Administrador</option></select></label><label>Status da conta<select value={status} disabled={!editableStatus || busy} onChange={event => { const next = event.target.value; setStatus(next); onStatusChange(next === 'active') }}><option value="active">Ativo</option><option value="inactive">Inativo</option>{!editableStatus && <option value="pending">{user.status}</option>}</select>{!editableStatus && <small>Contas com convite ainda não concluído não podem ser ativadas ou desativadas por aqui.</small>}</label></div>{role === 'Usuário' && <p className="users-role-note">O papel Usuário existe no RBAC atual, mas ainda não recebe acesso às áreas financeiras da aplicação.</p>}{error && <p className="users-form-error" role="alert">{error}</p>}<footer><button type="button" className="users-danger-link" disabled={busy || !editableStatus || user.status === 'Inativo'} onClick={() => onStatusChange(false)}><Icon name="lock-x" size={16} />Desativar usuário</button><div><button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Cancelar</button><button type="submit" className="primary-button" disabled={busy || !changed}><Icon name="check" size={15} />{busy ? 'Salvando…' : 'Salvar alterações'}</button></div></footer></form></section></div>
 }
 
 function ConfirmStatusDialog({ user, active, busy, onClose, onConfirm }: { user: ManagedUser; active: boolean; busy: boolean; onClose: () => void; onConfirm: () => void }) {

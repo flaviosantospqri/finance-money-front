@@ -16,6 +16,9 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
   if (window.location.pathname === '/accept-invitation') {
     return <AcceptInvitation />
   }
+  if (window.location.pathname === '/verify-email-change') {
+    return <VerifyEmailChange />
+  }
 
   if (isPending) return <AuthFrame title="Verificando acesso"><p>Validando sua sessão…</p></AuthFrame>
   if (!session) {
@@ -154,6 +157,35 @@ function AcceptInvitation() {
       {error && <p className="auth-error" role="alert">{error}</p>}
       <button className="auth-primary" disabled={!name || busy}>{busy ? 'Ativando conta…' : 'Definir senha e aceitar convite'}</button>
     </form>}
+  </AuthFrame>
+}
+
+function VerifyEmailChange() {
+  const token = new URLSearchParams(window.location.search).get('token') ?? ''
+  const [busy, setBusy] = useState(Boolean(token))
+  const [error, setError] = useState(() => token ? '' : 'Este link está incompleto. Solicite uma nova confirmação ao administrador.')
+  const [deliveryFailed, setDeliveryFailed] = useState(false)
+
+  useEffect(() => {
+    let active = true
+    if (!token) return () => { active = false }
+    fetch('/api/users/email-change/verify', {
+      method: 'POST',
+      credentials: 'include',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ token }),
+    }).then(async response => {
+      const result = await response.json().catch(() => null) as { message?: string; invitationDelivery?: string | null } | null
+      if (!response.ok) throw new Error(result?.message || 'Não foi possível confirmar o novo e-mail.')
+      if (active) setDeliveryFailed(result?.invitationDelivery === 'failed')
+    }).catch(reason => {
+      if (active) setError(reason instanceof Error ? reason.message : 'Não foi possível confirmar o novo e-mail.')
+    }).finally(() => { if (active) setBusy(false) })
+    return () => { active = false }
+  }, [token])
+
+  return <AuthFrame title={busy ? 'Confirmando novo e-mail' : error ? 'Não foi possível confirmar' : 'Novo e-mail confirmado'}>
+    {busy ? <p>Validando o link de confirmação…</p> : error ? <><p className="auth-error" role="alert">{error}</p><a className="auth-primary auth-link" href="/">Voltar ao login</a></> : <><p>{deliveryFailed ? 'O novo e-mail foi confirmado. O convite de primeiro acesso não pôde ser enviado; peça ao administrador para reenviá-lo.' : 'O novo e-mail foi confirmado e já pode ser usado para entrar no FllaMoney.'}</p><a className="auth-primary auth-link" href="/">Ir para o login</a></>}
   </AuthFrame>
 }
 
