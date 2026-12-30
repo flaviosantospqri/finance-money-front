@@ -235,7 +235,7 @@ function App({ authUser }: { authUser: { name: string; email: string } }) {
         {activePage === 'report-emission' && <ReportEmissionPage onBack={() => navigate('reports')} />}
         {activePage === 'report-comparison' && <ComparisonCreatePage onBack={() => navigate('reports')} />}
         {activePage === 'profile' && (
-          <ProfilePage profile={profile} onSave={setProfile} />
+          <ProfilePage profile={profile} onSave={setProfile} onLogout={logout} />
         )}
         {![
           'dashboard',

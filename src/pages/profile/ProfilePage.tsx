@@ -3,19 +3,22 @@ import type { ChangeEvent, FormEvent } from 'react'
 import type { UserProfile } from '../../types'
 import { Icon } from '../../components/ui/Icon'
 import { UserAvatar } from '../../components/ui/UserAvatar'
+import { authClient } from '../../auth/authClient'
 
 type ProfilePageProps = {
   profile: UserProfile
   onSave: (profile: UserProfile) => void
+  onLogout: () => Promise<void>
 }
 
 const maxPhotoSize = 2 * 1024 * 1024
 
-export function ProfilePage({ profile, onSave }: ProfilePageProps) {
+export function ProfilePage({ profile, onSave, onLogout }: ProfilePageProps) {
   const [name, setName] = useState(profile.name)
   const [email, setEmail] = useState(profile.email)
   const [photo, setPhoto] = useState(profile.photo)
   const [error, setError] = useState('')
+  const [passwordModal, setPasswordModal] = useState(false)
   const fileInputRef = useRef<HTMLInputElement>(null)
 
   function handlePhotoChange(event: ChangeEvent<HTMLInputElement>) {
@@ -87,6 +90,11 @@ export function ProfilePage({ profile, onSave }: ProfilePageProps) {
           </label>
         </section>
 
+        <section className="profile-password-section">
+          <div><h3>Senha e acesso</h3><p>Atualize sua senha ou solicite um link de recuperação por e-mail.</p></div>
+          <button type="button" className="secondary-button" onClick={() => setPasswordModal(true)}>Alterar senha</button>
+        </section>
+
         {error && <p className="profile-error" role="alert">{error}</p>}
 
         <footer className="profile-footer">
@@ -94,6 +102,56 @@ export function ProfilePage({ profile, onSave }: ProfilePageProps) {
           <button type="submit" className="primary-button"><Icon name="check" size={15} />Salvar alterações</button>
         </footer>
       </form>
+      {passwordModal && <PasswordChangeModal email={profile.email} onClose={() => setPasswordModal(false)} onLogout={onLogout} />}
     </main>
   )
+}
+
+function PasswordChangeModal({ email, onClose, onLogout }: { email: string; onClose: () => void; onLogout: () => Promise<void> }) {
+  const [step, setStep] = useState<'current' | 'new' | 'recovery'>('current')
+  const [currentPassword, setCurrentPassword] = useState('')
+  const [newPassword, setNewPassword] = useState('')
+  const [confirmPassword, setConfirmPassword] = useState('')
+  const [error, setError] = useState('')
+  const [notice, setNotice] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  async function confirmCurrent(event: FormEvent) {
+    event.preventDefault(); setBusy(true); setError('')
+    try {
+      const response = await fetch('/api/auth/verify-password', {
+        method: 'POST', credentials: 'include', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ password: currentPassword }),
+      })
+      if (!response.ok) { setError('A senha atual não confere.'); return }
+      setStep('new')
+    } catch { setError('Não foi possível confirmar sua senha atual.') }
+    finally { setBusy(false) }
+  }
+
+  async function saveNewPassword(event: FormEvent) {
+    event.preventDefault(); setError('')
+    if (newPassword.length < 12) { setError('A nova senha precisa ter pelo menos 12 caracteres.'); return }
+    if (newPassword !== confirmPassword) { setError('A confirmação da nova senha não confere.'); return }
+    setBusy(true)
+    try {
+      const result = await authClient.changePassword({ currentPassword, newPassword, revokeOtherSessions: true })
+      if (result.error) { setError('Não foi possível alterar a senha. Confira a senha atual e tente novamente.'); return }
+      await onLogout()
+      window.location.assign('/')
+    } catch { setError('Não foi possível alterar a senha. Tente novamente.') }
+    finally { setBusy(false) }
+  }
+
+  async function requestRecovery() {
+    setBusy(true); setError(''); setNotice('')
+    try {
+      const result = await authClient.requestPasswordReset({ email, redirectTo: `${window.location.origin}/reset-password` })
+      if (result.error) setError('Não foi possível solicitar a recuperação. Tente novamente.')
+      else { setStep('recovery'); setNotice('Se o endereço estiver cadastrado, enviaremos um link para redefinir a senha.') }
+    } catch { setError('Não foi possível solicitar a recuperação. Tente novamente.') }
+    finally { setBusy(false) }
+  }
+
+  return <div className="profile-password-overlay" role="presentation" onMouseDown={event => { if (event.target === event.currentTarget) onClose() }}><section className="profile-password-modal" role="dialog" aria-modal="true" aria-labelledby="password-modal-title"><header><div><p className="profile-eyebrow">SEGURANÇA</p><h2 id="password-modal-title">{step === 'recovery' ? 'Recuperar senha' : 'Alterar senha'}</h2></div><button type="button" className="icon-button" aria-label="Fechar" onClick={onClose}>×</button></header>{step === 'current' && <form className="profile-password-form" onSubmit={confirmCurrent}><p>Confirme sua senha atual para continuar.</p><label className="form-field"><span>Senha atual</span><input type="password" autoComplete="current-password" value={currentPassword} onChange={event => setCurrentPassword(event.target.value)} required autoFocus /></label>{error && <p className="profile-error" role="alert">{error}</p>}<button type="submit" className="primary-button" disabled={busy}>{busy ? 'Confirmando…' : 'Confirmar senha'}</button><button type="button" className="profile-password-link" onClick={() => { setStep('recovery'); void requestRecovery() }}>Não lembro minha senha. Enviar recuperação por e-mail</button></form>}{step === 'new' && <form className="profile-password-form" onSubmit={saveNewPassword}><p>Defina uma nova senha. Você sairá da conta e precisará entrar novamente.</p><label className="form-field"><span>Nova senha</span><input type="password" autoComplete="new-password" minLength={12} value={newPassword} onChange={event => setNewPassword(event.target.value)} required autoFocus /></label><label className="form-field"><span>Confirme a nova senha</span><input type="password" autoComplete="new-password" minLength={12} value={confirmPassword} onChange={event => setConfirmPassword(event.target.value)} required /></label>{error && <p className="profile-error" role="alert">{error}</p>}<button type="submit" className="primary-button" disabled={busy}>{busy ? 'Salvando…' : 'Salvar nova senha e sair'}</button><button type="button" className="secondary-button" onClick={() => { setStep('current'); setError('') }}>Voltar</button></form>}{step === 'recovery' && <div className="profile-password-form"><p>{notice || 'Enviando o link de recuperação…'}</p>{error && <p className="profile-error" role="alert">{error}</p>}<button type="button" className="secondary-button" onClick={onClose}>Fechar</button></div>}</section></div>
 }

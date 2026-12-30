@@ -311,6 +311,17 @@ button { color: inherit; }
 .visually-hidden { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0, 0, 0, 0); white-space: nowrap; clip-path: inset(50%); }
 .profile-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; padding: 24px 32px 10px; }
 .profile-fields .form-field { font-size: 13px; }
+.profile-password-section { display: flex; align-items: center; justify-content: space-between; gap: 18px; margin: 12px 32px 22px; padding: 18px; border: 1px solid var(--border); border-radius: 10px; background: var(--surface-muted); }
+.profile-password-section h3 { margin: 0; color: var(--text); font-size: 14px; }
+.profile-password-section p { margin: 5px 0 0; color: var(--text-soft); font-size: 12px; }
+.profile-password-overlay { position: fixed; z-index: 150; inset: 0; display: grid; place-items: center; padding: 20px; background: rgb(5 8 11 / 68%); backdrop-filter: blur(3px); }
+.profile-password-modal { width: min(100%, 460px); overflow: hidden; border: 1px solid var(--panel-border); border-radius: 14px; background: var(--surface); box-shadow: 0 24px 80px rgb(0 0 0 / 42%); }
+.profile-password-modal > header { display: flex; align-items: center; justify-content: space-between; padding: 20px 22px; border-bottom: 1px solid var(--border); }
+.profile-password-modal h2 { margin: 0; color: var(--text); font-size: 20px; }
+.profile-password-form { display: grid; gap: 16px; padding: 22px; }
+.profile-password-form > p { margin: 0; color: var(--text-soft); font-size: 13px; line-height: 1.5; }
+.profile-password-form .profile-error { margin: 0; }
+.profile-password-link { justify-self: start; padding: 0; border: 0; color: var(--green); background: transparent; cursor: pointer; font-size: 13px; text-align: left; }
 .profile-error { margin: 0 32px 16px; color: var(--red); font-size: 13px; }
 .profile-footer { min-height: 70px; display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 14px 32px; border-top: 1px solid var(--border); background: var(--surface-muted); }
 .profile-footer > span { color: var(--text-soft); font-size: 12px; }
@@ -1381,6 +1392,7 @@ button { color: inherit; }
   .profile-photo-section { padding: 18px 20px; }
   .profile-avatar { width: 68px; height: 68px; flex-basis: 68px; }
   .profile-fields { grid-template-columns: 1fr; gap: 0; padding: 21px 20px 8px; }
+  .profile-password-section { align-items: flex-start; flex-direction: column; margin-inline: 20px; }
   .profile-error { margin-inline: 20px; }
   .profile-footer { align-items: flex-start; flex-direction: column; padding: 15px 20px; }
 }
