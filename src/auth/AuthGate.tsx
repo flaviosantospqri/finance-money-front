@@ -1,6 +1,7 @@
 import { useState, type FormEvent, type ReactNode } from 'react'
 import { QRCodeSVG } from 'qrcode.react'
 import { authClient } from './authClient'
+import { passwordPolicyError } from './passwordPolicy'
 import './auth.css'
 
 type User = { id: string; name: string; email: string; role?: string; twoFactorEnabled?: boolean }
@@ -75,7 +76,9 @@ function PasswordReset({ token }: { token: string }) {
   async function submit(event: FormEvent) {
     event.preventDefault(); setError('')
     if (!token) { setError('Este link está incompleto. Solicite outro link de primeiro acesso.'); return }
-    if (password.length < 12 || password !== confirmation) { setError('Use uma senha com pelo menos 12 caracteres e confirme-a corretamente.'); return }
+    const policyError = passwordPolicyError(password)
+    if (policyError) { setError(policyError); return }
+    if (password !== confirmation) { setError('A confirmação da senha não confere.'); return }
     setBusy(true)
     try {
       const result = await authClient.resetPassword({ token, newPassword: password })
@@ -84,7 +87,7 @@ function PasswordReset({ token }: { token: string }) {
     } catch { setError('Não foi possível atualizar a senha. Solicite outro link.') }
     finally { setBusy(false) }
   }
-  return <AuthFrame title={done ? 'Senha definida' : 'Defina sua senha'}><p>{done ? 'Sua senha foi atualizada. Agora entre e configure o MFA.' : 'Crie uma senha com pelo menos 12 caracteres para acessar o FllaMoney.'}</p>{done ? <a className="auth-primary auth-link" href="/">Ir para o login</a> : <form className="auth-form" onSubmit={submit}><label>Nova senha<input type="password" autoComplete="new-password" minLength={12} value={password} onChange={e => setPassword(e.target.value)} required /></label><label>Confirme a senha<input type="password" autoComplete="new-password" minLength={12} value={confirmation} onChange={e => setConfirmation(e.target.value)} required /></label>{error && <p className="auth-error" role="alert">{error}</p>}<button className="auth-primary" disabled={busy}>{busy ? 'Salvando…' : 'Definir senha'}</button></form>}</AuthFrame>
+  return <AuthFrame title={done ? 'Senha definida' : 'Defina sua senha'}><p>{done ? 'Sua senha foi atualizada. Agora entre e configure o MFA.' : 'Use ao menos 8 caracteres com letras, números e símbolos.'}</p>{done ? <a className="auth-primary auth-link" href="/">Ir para o login</a> : <form className="auth-form" onSubmit={submit}><label>Nova senha<input type="password" autoComplete="new-password" minLength={8} value={password} onChange={e => setPassword(e.target.value)} required /></label><label>Confirme a senha<input type="password" autoComplete="new-password" minLength={8} value={confirmation} onChange={e => setConfirmation(e.target.value)} required /></label>{error && <p className="auth-error" role="alert">{error}</p>}<button className="auth-primary" disabled={busy}>{busy ? 'Salvando…' : 'Definir senha'}</button></form>}</AuthFrame>
 }
 
 function SecondFactor({ onVerified, onBack }: { onVerified: () => void; onBack: () => void }) {
