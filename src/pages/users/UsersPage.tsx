@@ -2,9 +2,10 @@ import { useCallback, useEffect, useMemo, useState, type FormEvent, type Keyboar
 import { toast } from 'sonner'
 import { Icon } from '../../components/ui/Icon'
 
-type UserRole = 'Administrador' | 'Usuário'
+type UserRole = string
+type RoleOption = { id: string; name: string; isSystem: boolean }
 type UserStatus = 'Ativo' | 'Inativo' | 'Convite pendente' | 'Convite expirado' | 'Convite não enviado'
-type ManagedUser = { id: string; name: string; email: string; role: UserRole; status: UserStatus; lastAccess: string | null }
+type ManagedUser = { id: string; name: string; email: string; role: string; roleId: string; status: UserStatus; lastAccess: string | null }
 type InviteValues = { name: string; email: string; role: UserRole }
 type EditValues = { name: string; email: string; role: UserRole }
 type StatusChange = { user: ManagedUser; active: boolean }
@@ -36,8 +37,9 @@ async function fetchUsers(signal?: AbortSignal): Promise<ManagedUser[]> {
   return data
 }
 
-export function UsersPage({ currentUserId }: { currentUserId: string }) {
+export function UsersPage({ currentUserId, canManage }: { currentUserId: string; canManage: boolean }) {
   const [users, setUsers] = useState<ManagedUser[]>([])
+  const [roles, setRoles] = useState<RoleOption[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState('')
   const [search, setSearch] = useState('')
@@ -62,17 +64,18 @@ export function UsersPage({ currentUserId }: { currentUserId: string }) {
 
   useEffect(() => {
     const controller = new AbortController()
+    if (canManage) fetch('/api/users/roles', { credentials: 'include', signal: controller.signal }).then(response => { if (!response.ok) throw new Error('Não foi possível carregar perfis.'); return response.json() as Promise<RoleOption[]> }).then(setRoles).catch(() => undefined)
     fetchUsers(controller.signal)
       .then(data => { setUsers(data); setError('') })
       .catch(reason => { if (!controller.signal.aborted) setError(reason instanceof Error ? reason.message : 'Falha ao carregar usuários.') })
       .finally(() => { if (!controller.signal.aborted) setLoading(false) })
     return () => controller.abort()
-  }, [])
+  }, [canManage])
 
   const filtered = useMemo(() => users.filter(user => {
     const query = search.trim().toLocaleLowerCase('pt-BR')
     return (!query || user.name.toLocaleLowerCase('pt-BR').includes(query) || user.email.toLocaleLowerCase('pt-BR').includes(query))
-      && (role === 'all' || user.role === role)
+      && (role === 'all' || user.roleId === role)
       && (status === 'all' || user.status === status)
   }), [users, search, role, status])
 
@@ -93,7 +96,7 @@ export function UsersPage({ currentUserId }: { currentUserId: string }) {
     setBusyAction('invite')
     try {
       await apiRequest('/api/users/invitations', {
-        method: 'POST', body: JSON.stringify({ ...values, role: values.role === 'Administrador' ? 'admin' : 'user' }),
+        method: 'POST', body: JSON.stringify(values),
       })
       await loadUsers()
       setInviteValues(null)
@@ -123,7 +126,7 @@ export function UsersPage({ currentUserId }: { currentUserId: string }) {
     setBusyAction(`profile:${editTarget.id}`)
     try {
       await apiRequest(`/api/users/${encodeURIComponent(editTarget.id)}/profile`, {
-        method: 'PATCH', body: JSON.stringify({ name: values.name, role: values.role === 'Administrador' ? 'admin' : 'user' }),
+        method: 'PATCH', body: JSON.stringify({ name: values.name, role: values.role }),
       })
       const emailChanged = values.email.trim().toLowerCase() !== editTarget.email.toLowerCase()
       let emailChangePending = false
@@ -174,7 +177,7 @@ export function UsersPage({ currentUserId }: { currentUserId: string }) {
     }
     if (user.status === 'Convite expirado' || user.status === 'Convite não enviado') {
       return <div className="users-row-actions">
-        <button className="users-row-action" onClick={() => setInviteValues({ name: user.name, email: user.email, role: user.role })}>Enviar novo convite</button>
+        <button className="users-row-action" onClick={() => setInviteValues({ name: user.name, email: user.email, role: user.roleId })}>Enviar novo convite</button>
         <button className="users-row-action" onClick={() => setEditTarget(user)}>Editar</button>
       </div>
     }
@@ -187,7 +190,7 @@ export function UsersPage({ currentUserId }: { currentUserId: string }) {
   }
 
   return <main className="users-page">
-    <div className="users-toolbar"><button className="primary-button" onClick={() => setInviteValues({ name: '', email: '', role: 'Usuário' })}><Icon name="plus" size={16} />Novo usuário</button></div>
+    {canManage && <div className="users-toolbar"><button className="primary-button" onClick={() => setInviteValues({ name: '', email: '', role: roles.find(item => item.id !== 'admin')?.id ?? 'user' })}><Icon name="plus" size={16} />Novo usuário</button></div>}
     <section className="users-summary" aria-label="Resumo de usuários">
       <SummaryCard label="Total de usuários" count={counts.total} />
       <SummaryCard label="Ativos" count={counts.active} kind="active" />
@@ -197,17 +200,17 @@ export function UsersPage({ currentUserId }: { currentUserId: string }) {
     <section className="users-panel">
       <div className="users-filter-bar">
         <label className="users-search"><span>Buscar usuário</span><div><Icon name="search" size={16} /><input value={search} onChange={event => setSearch(event.target.value)} placeholder="Buscar por nome ou e-mail" /></div></label>
-        <label>Perfil<select value={role} onChange={event => setRole(event.target.value)}><option value="all">Todos os perfis</option><option>Administrador</option><option>Usuário</option></select></label>
+        <label>Perfil<select value={role} onChange={event => setRole(event.target.value)}><option value="all">Todos os perfis</option>{roles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         <label>Status<select value={status} onChange={event => setStatus(event.target.value)}><option value="all">Todos os status</option><option>Ativo</option><option>Convite pendente</option><option>Convite expirado</option><option>Convite não enviado</option><option>Inativo</option></select></label>
       </div>
       <div className="users-results-count">Exibindo {filtered.length} {filtered.length === 1 ? 'usuário' : 'usuários'}</div>
       {loading ? <div className="users-state" role="status">Carregando usuários…</div> : error ? <div className="users-state users-state-error" role="alert">{error}<button className="secondary-button" onClick={() => { setLoading(true); setError(''); void loadUsers() }}>Tentar novamente</button></div> : filtered.length === 0 ? <div className="users-state"><strong>Nenhum usuário encontrado</strong><span>Revise os filtros ou limpe a busca.</span><button className="secondary-button" onClick={clearFilters}>Limpar filtros</button></div> : <>
-        <div className="users-table-wrap"><table className="users-table"><thead><tr><th>Usuário</th><th>Perfil</th><th>Status</th><th>Último acesso</th><th>Ações</th></tr></thead><tbody>{filtered.map(user => <tr key={user.id}><td><UserIdentity user={user} /></td><td><RoleBadge role={user.role} /></td><td><StatusBadge status={user.status} /></td><td>{formatLastAccess(user.lastAccess)}</td><td>{actions(user)}</td></tr>)}</tbody></table></div>
-        <div className="users-mobile-list">{filtered.map(user => <article className="users-mobile-card" key={user.id}><div className="users-mobile-top"><UserIdentity user={user} /><StatusBadge status={user.status} /></div><div className="users-mobile-meta"><RoleBadge role={user.role} /><span>Último acesso: {formatLastAccess(user.lastAccess)}</span></div>{actions(user)}</article>)}</div>
+        <div className="users-table-wrap"><table className="users-table"><thead><tr><th>Usuário</th><th>Perfil</th><th>Status</th><th>Último acesso</th>{canManage && <th>Ações</th>}</tr></thead><tbody>{filtered.map(user => <tr key={user.id}><td><UserIdentity user={user} /></td><td><RoleBadge role={user.role} /></td><td><StatusBadge status={user.status} /></td><td>{formatLastAccess(user.lastAccess)}</td>{canManage && <td>{actions(user)}</td>}</tr>)}</tbody></table></div>
+        <div className="users-mobile-list">{filtered.map(user => <article className="users-mobile-card" key={user.id}><div className="users-mobile-top"><UserIdentity user={user} /><StatusBadge status={user.status} /></div><div className="users-mobile-meta"><RoleBadge role={user.role} /><span>Último acesso: {formatLastAccess(user.lastAccess)}</span></div>{canManage && actions(user)}</article>)}</div>
       </>}
     </section>
-    {inviteValues && <InviteUserDialog initial={inviteValues} busy={busyAction === 'invite'} onClose={() => setInviteValues(null)} onSubmit={submitInvite} />}
-    {editTarget && <EditUserDialog user={editTarget} busy={busyAction === `profile:${editTarget.id}`} onClose={() => setEditTarget(null)} onSave={saveProfile} onStatusChange={active => setStatusTarget({ user: editTarget, active })} />}
+    {inviteValues && <InviteUserDialog initial={inviteValues} roles={roles} busy={busyAction === 'invite'} onClose={() => setInviteValues(null)} onSubmit={submitInvite} />}
+    {editTarget && <EditUserDialog user={editTarget} roles={roles} busy={busyAction === `profile:${editTarget.id}`} onClose={() => setEditTarget(null)} onSave={saveProfile} onStatusChange={active => setStatusTarget({ user: editTarget, active })} />}
     {statusTarget && <ConfirmStatusDialog user={statusTarget.user} active={statusTarget.active} busy={busyAction === `status:${statusTarget.user.id}`} onClose={() => setStatusTarget(null)} onConfirm={() => void changeStatus()} />}
   </main>
 }
@@ -255,7 +258,7 @@ function trapDialogTab(event: ReactKeyboardEvent<HTMLElement>) {
   }
 }
 
-function InviteUserDialog({ initial, busy, onClose, onSubmit }: { initial: InviteValues; busy: boolean; onClose: () => void; onSubmit: (values: InviteValues) => void }) {
+function InviteUserDialog({ initial, roles, busy, onClose, onSubmit }: { initial: InviteValues; roles: RoleOption[]; busy: boolean; onClose: () => void; onSubmit: (values: InviteValues) => void }) {
   const isReinvite = Boolean(initial.email)
   const [name, setName] = useState(initial.name)
   const [email, setEmail] = useState(initial.email)
@@ -280,8 +283,7 @@ function InviteUserDialog({ initial, busy, onClose, onSubmit }: { initial: Invit
       <form onSubmit={submit}>
         <label>Nome completo<input value={name} onChange={event => setName(event.target.value)} required minLength={2} maxLength={100} autoComplete="name" autoFocus disabled={busy} /></label>
         <label>E-mail corporativo<input type="email" value={email} onChange={event => setEmail(event.target.value)} required maxLength={254} autoComplete="email" disabled={busy} /></label>
-        <label>Perfil de acesso<select value={role} onChange={event => setRole(event.target.value as UserRole)} disabled={busy}><option>Usuário</option><option>Administrador</option></select></label>
-        {role === 'Usuário' && <p className="users-role-note">O papel Usuário existe no RBAC atual, mas ainda não recebe acesso às áreas financeiras da aplicação.</p>}
+        <label>Perfil de acesso<select value={role} onChange={event => setRole(event.target.value)} disabled={busy}>{roles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>
         {error && <p className="users-form-error" role="alert">{error}</p>}
         <footer><button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Cancelar</button><button type="submit" className="primary-button" disabled={busy}><Icon name="share" size={15} />{busy ? 'Enviando…' : 'Enviar convite'}</button></footer>
       </form>
@@ -289,10 +291,10 @@ function InviteUserDialog({ initial, busy, onClose, onSubmit }: { initial: Invit
   </div>
 }
 
-function EditUserDialog({ user, busy, onClose, onSave, onStatusChange }: { user: ManagedUser; busy: boolean; onClose: () => void; onSave: (values: EditValues) => void; onStatusChange: (active: boolean) => void }) {
+function EditUserDialog({ user, roles, busy, onClose, onSave, onStatusChange }: { user: ManagedUser; roles: RoleOption[]; busy: boolean; onClose: () => void; onSave: (values: EditValues) => void; onStatusChange: (active: boolean) => void }) {
   const [name, setName] = useState(user.name)
   const [email, setEmail] = useState(user.email)
-  const [role, setRole] = useState<UserRole>(user.role)
+  const [role, setRole] = useState<UserRole>(user.roleId)
   const [error, setError] = useState('')
   const [status, setStatus] = useState(user.status === 'Inativo' ? 'inactive' : user.status === 'Ativo' ? 'active' : 'pending')
   useDismissDialog(onClose, busy)
@@ -302,7 +304,7 @@ function EditUserDialog({ user, busy, onClose, onSave, onStatusChange }: { user:
   const editableStatus = user.status === 'Ativo' || user.status === 'Inativo'
   const normalizedEmail = email.trim().toLowerCase()
   const emailValid = /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(normalizedEmail)
-  const changed = name.trim() !== user.name || role !== user.role || normalizedEmail !== user.email.toLowerCase()
+  const changed = name.trim() !== user.name || role !== user.roleId || normalizedEmail !== user.email.toLowerCase()
   return <div className="users-modal-overlay" onMouseDown={event => { if (event.target === event.currentTarget && !busy) onClose() }}>
     <section className="users-invite-modal" role="dialog" aria-modal="true" aria-labelledby="users-edit-title" onKeyDown={trapDialogTab}>
       <header>
@@ -315,14 +317,13 @@ function EditUserDialog({ user, busy, onClose, onSave, onStatusChange }: { user:
         <div className="users-edit-grid">
           <div className="users-edit-field">
             <label htmlFor="users-edit-role">Perfil de acesso</label>
-            <select id="users-edit-role" value={role} onChange={event => setRole(event.target.value as UserRole)} disabled={busy}><option>Usuário</option><option>Administrador</option></select>
+            <select id="users-edit-role" value={role} onChange={event => setRole(event.target.value)} disabled={busy}>{roles.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select>
           </div>
           <div className="users-edit-field">
             <div className="users-field-label-row"><label htmlFor="users-edit-status">Status da conta</label>{!editableStatus && <span className="users-tooltip-host"><button className="users-tooltip-trigger" type="button" aria-label="Por que este status não pode ser alterado?" aria-describedby="users-status-tooltip">i</button><span className="users-tooltip" id="users-status-tooltip" role="tooltip">Convites ainda não concluídos não podem ser ativados ou desativados por aqui.</span></span>}</div>
             <select id="users-edit-status" value={status} disabled={!editableStatus || busy} onChange={event => { const next = event.target.value; setStatus(next); onStatusChange(next === 'active') }}><option value="active">Ativo</option><option value="inactive">Inativo</option>{!editableStatus && <option value="pending">{user.status}</option>}</select>
           </div>
         </div>
-        {role === 'Usuário' && <p className="users-role-note">O papel Usuário existe no RBAC atual, mas ainda não recebe acesso às áreas financeiras da aplicação.</p>}
         {error && <p className="users-form-error" role="alert">{error}</p>}
         <footer><button type="button" className="users-danger-link" disabled={busy || !editableStatus || user.status === 'Inativo'} onClick={() => onStatusChange(false)}><Icon name="lock-x" size={16} />Desativar usuário</button><div><button type="button" className="secondary-button" disabled={busy} onClick={onClose}>Cancelar</button><button type="submit" className="primary-button" disabled={busy || !changed}><Icon name="check" size={15} />{busy ? 'Salvando…' : 'Salvar alterações'}</button></div></footer>
       </form>

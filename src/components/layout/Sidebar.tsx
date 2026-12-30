@@ -8,6 +8,7 @@ type SidebarProps = {
   isOpen: boolean;
   onNavigate: (page: PageKey) => void;
   profile: UserProfile;
+  permissions: string[];
   onLogout: () => void;
 };
 
@@ -20,6 +21,7 @@ const navigation: { key: PageKey; label: string; icon: IconName }[] = [
   { key: 'closing', label: 'Fechamento Financeiro', icon: 'closing' },
   { key: 'reports', label: 'Relatórios', icon: 'reports' },
   { key: 'users', label: 'Usuários', icon: 'users' },
+  { key: 'rbac', label: 'Perfis de acesso', icon: 'lock' },
 ];
 
 export function Sidebar({
@@ -27,6 +29,7 @@ export function Sidebar({
   isOpen,
   onNavigate,
   profile,
+  permissions,
   onLogout,
 }: SidebarProps) {
   const [isCollapsed, setIsCollapsed] = useState(false);
@@ -76,7 +79,7 @@ export function Sidebar({
 
         <p className="nav-heading">MENU PRINCIPAL</p>
         <nav className="main-navigation" aria-label="Menu principal">
-          {navigation.map((item) => {
+          {navigation.filter(item => item.key === 'dashboard' ? permissions.includes('dashboard.view') : item.key === 'users' ? permissions.includes('users.view') : item.key === 'rbac' ? permissions.includes('rbac.view') : item.key === 'cash-book' ? permissions.includes('cashbook.view') : item.key === 'forecasts' ? permissions.includes('forecasts.view') : item.key === 'repasses' ? permissions.includes('repasses.view') : item.key === 'investments' ? permissions.includes('investments.view') : item.key === 'closing' ? permissions.includes('closings.view') : item.key === 'reports' ? permissions.includes('reports.view') : false).map((item) => {
             const isInvestmentsParent = item.key === 'investments';
             const isActive = activePage === item.key || (isInvestmentsParent && activePage === 'investment-evolution') || (item.key === 'reports' && activePage === 'report-emission');
             return (

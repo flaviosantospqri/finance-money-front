@@ -22,6 +22,7 @@ import { ReportsHistoryPage } from './pages/reports/ReportsHistoryPage';
 import { PlaceholderPage } from './pages/placeholder/PlaceholderPage';
 import { ProfilePage } from './pages/profile/ProfilePage';
 import { UsersPage } from './pages/users/UsersPage';
+import { RbacPage } from './pages/users/RbacPage';
 import { demoTransactions } from './data/demoTransactions';
 import { usePersistentState } from './lib/usePersistentState';
 import type { PageKey, Transaction, UserProfile } from './types';
@@ -47,6 +48,7 @@ const pageRoutes: Record<PageKey, string> = {
   'report-history': '/reports/history',
   settings: '/settings',
   users: '/users',
+  rbac: '/users/roles',
   profile: '/profile',
 };
 
@@ -86,7 +88,7 @@ function loadProfile(): UserProfile {
   }
 }
 
-function App({ authUser }: { authUser: { id: string; name: string; email: string } }) {
+function App({ authUser }: { authUser: { id: string; name: string; email: string; permissions: string[] } }) {
   const [activePage, setActivePage] = useState<PageKey>(loadInitialPage);
   const [historyEntryId, setHistoryEntryId] = useState<string | null>(null);
   const [transactions, setTransactions] = useState(demoTransactions);
@@ -99,6 +101,14 @@ function App({ authUser }: { authUser: { id: string; name: string; email: string
   const [theme, setTheme] = usePersistentState<'light' | 'dark'>('fllatech-money-theme', 'light');
   const [sidebarOpen, setSidebarOpen] = useState(false);
   const [profile, setProfile] = useState<UserProfile>(() => ({ ...loadProfile(), name: authUser.name, email: authUser.email }));
+  const requiredPermission: Partial<Record<PageKey, string>> = {
+    dashboard: 'dashboard.view', 'cash-flow': 'cashbook.view', 'cash-book': 'cashbook.view',
+    forecasts: 'forecasts.view', repasses: 'repasses.view', investments: 'investments.view',
+    'investment-evolution': 'evolution.view', closing: 'closings.view', reports: 'reports.view',
+    'report-history': 'reports.view', 'report-emission': 'reports.generate', 'report-comparison': 'reports.generate',
+    users: 'users.view', rbac: 'rbac.view',
+  };
+  const pageAccessAllowed = !requiredPermission[activePage] || authUser.permissions.includes(requiredPermission[activePage]!);
 
   async function logout() {
     await authClient.signOut();
@@ -197,6 +207,7 @@ function App({ authUser }: { authUser: { id: string; name: string; email: string
         isOpen={sidebarOpen}
         onNavigate={navigate}
         profile={profile}
+        permissions={authUser.permissions}
         onLogout={logout}
       />
       <div className="app-main">
@@ -210,6 +221,7 @@ function App({ authUser }: { authUser: { id: string; name: string; email: string
           onToggleSidebar={() => setSidebarOpen((open) => !open)}
         />
 
+        {!pageAccessAllowed ? <main className="page-content"><section className="panel" style={{ padding: 20 }}><h2>Acesso não autorizado</h2><p>Seu perfil não tem permissão para abrir esta área.</p></section></main> : <>
         {activePage === 'dashboard' && (
           <DashboardPage
             onOpenCashBook={() => navigate('cash-book')}
@@ -239,7 +251,8 @@ function App({ authUser }: { authUser: { id: string; name: string; email: string
         {activePage === 'profile' && (
           <ProfilePage profile={profile} onSave={setProfile} onLogout={logout} />
         )}
-        {activePage === 'users' && <UsersPage currentUserId={authUser.id} />}
+        {activePage === 'users' && <UsersPage currentUserId={authUser.id} canManage={authUser.permissions.includes('users.manage')} />}
+        {activePage === 'rbac' && <RbacPage canManage={authUser.permissions.includes('rbac.manage')} />}
         {![
           'dashboard',
           'cash-flow',
@@ -253,8 +266,10 @@ function App({ authUser }: { authUser: { id: string; name: string; email: string
           'report-emission',
           'report-history',
           'users',
+          'rbac',
           'profile',
         ].includes(activePage) && <PlaceholderPage page={activePage} />}
+        </>}
       </div>
 
       {drawer && (

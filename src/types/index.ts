@@ -35,4 +35,5 @@ export type PageKey =
   | 'report-history'
   | 'settings'
   | 'users'
+  | 'rbac'
   | 'profile';

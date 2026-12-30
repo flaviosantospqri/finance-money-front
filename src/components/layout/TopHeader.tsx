@@ -53,6 +53,7 @@ const pageTitles: Record<PageKey, { title: string; subtitle: string }> = {
     title: 'Usuários',
     subtitle: 'Consulte as contas cadastradas e acompanhe o acesso ao sistema',
   },
+  rbac: { title: 'Perfis de acesso', subtitle: 'Papéis e permissões do sistema.' },
   profile: {
     title: 'Meu perfil',
     subtitle: 'Atualize suas informações pessoais e foto de perfil',

@@ -4,11 +4,24 @@ import { authClient } from './authClient'
 import { passwordPolicyError } from './passwordPolicy'
 import './auth.css'
 
-type User = { id: string; name: string; email: string; role?: string; twoFactorEnabled?: boolean }
+type User = { id: string; name: string; email: string; role?: string; twoFactorEnabled?: boolean; permissions: string[] }
 
 export function AuthGate({ children }: { children: (user: User) => ReactNode }) {
   const { data: session, isPending, refetch } = authClient.useSession()
   const [pendingSecondFactor, setPendingSecondFactor] = useState(false)
+  const [access, setAccess] = useState<{ id: string; permissions: string[] } | null>(null)
+  const [accessError, setAccessError] = useState('')
+
+  useEffect(() => {
+    const id = session?.user?.id
+    if (!id) return
+    const controller = new AbortController()
+    fetch('/api/access/me', { credentials: 'include', signal: controller.signal })
+      .then(async response => { if (!response.ok) throw new Error('Não foi possível carregar suas permissões.'); return response.json() as Promise<{ permissions: string[] }> })
+      .then(result => { setAccess({ id, permissions: result.permissions }); setAccessError('') })
+      .catch(error => { if (!controller.signal.aborted) setAccessError(error instanceof Error ? error.message : 'Não foi possível carregar suas permissões.') })
+    return () => controller.abort()
+  }, [session?.user?.id])
 
   if (window.location.pathname === '/reset-password') {
     return <PasswordReset token={new URLSearchParams(window.location.search).get('token') ?? ''} />
@@ -27,12 +40,11 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
       : <Login onSecondFactor={() => setPendingSecondFactor(true)} onLoggedIn={() => void refetch()} />
   }
 
-  const user = session.user as User
-  if (user.role !== 'admin') {
-    return <AuthFrame title="Acesso indisponível"><p>Esta conta ainda não tem acesso aos dados financeiros.</p><button className="auth-secondary" onClick={() => void authClient.signOut()}>Sair</button></AuthFrame>
-  }
+  const user = session.user as Omit<User, 'permissions'>
   if (!user.twoFactorEnabled) return <EnrollSecondFactor onEnabled={() => void refetch()} />
-  return <>{children(user)}</>
+  if (accessError) return <AuthFrame title="Falha ao verificar permissões"><p>{accessError}</p><button className="auth-secondary" onClick={() => window.location.reload()}>Tentar novamente</button></AuthFrame>
+  if (!access || access.id !== user.id) return <AuthFrame title="Verificando permissões"><p>Carregando os acessos desta conta…</p></AuthFrame>
+  return <>{children({ ...user, permissions: access.permissions })}</>
 }
 
 function AuthFrame({ title, children }: { title: string; children: ReactNode }) {
