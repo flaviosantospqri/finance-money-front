@@ -3,6 +3,7 @@ import { QRCodeSVG } from 'qrcode.react'
 import { authClient } from './authClient'
 import { passwordPolicyError } from './passwordPolicy'
 import './auth.css'
+import { ContractPage } from '../pages/contract/ContractPage'
 
 type User = { id: string; name: string; email: string; role?: string; twoFactorEnabled?: boolean; permissions: string[]; supportReadOnly?: boolean }
 type Tenant = { tenantId: string; tenantName: string; tenantStatus: 'active' | 'suspended'; membershipId: string; roleId: string; roleName: string }
@@ -77,11 +78,16 @@ export function AuthGate({ children }: { children: (user: User) => ReactNode }) 
   if (window.location.pathname === '/verify-email-change') {
     return <VerifyEmailChange />
   }
+  if (window.location.pathname === '/contract' || window.location.pathname === '/contract/return') {
+    const account = session?.user as (User | undefined)
+    if (account && !account.twoFactorEnabled) return <EnrollSecondFactor onEnabled={() => void refetch()} />
+    return <ContractPage key={account?.id ?? 'anonymous'} user={account ? { id: account.id, name: account.name, email: account.email, twoFactorEnabled: account.twoFactorEnabled } : undefined} />
+  }
 
   if (isPending) return <AuthFrame title="Verificando acesso"><p>Validando sua sessão…</p></AuthFrame>
   if (!session) {
     return pendingSecondFactor
-      ? <SecondFactor onVerified={() => { setPendingSecondFactor(false); void refetch() }} onBack={() => setPendingSecondFactor(false)} />
+      ? <SecondFactor onVerified={() => { const next = new URLSearchParams(window.location.search).get('next'); if (next?.startsWith('/') && !next.startsWith('//')) window.history.replaceState({}, '', next); setPendingSecondFactor(false); void refetch() }} onBack={() => setPendingSecondFactor(false)} />
       : <Login onSecondFactor={() => setPendingSecondFactor(true)} onLoggedIn={() => void refetch()} />
   }
 
@@ -105,6 +111,10 @@ function AuthFrame({ title, children }: { title: string; children: ReactNode }) 
   return <main className="auth-root"><div className="auth-card"><div className="auth-brand"><span className="auth-mark">R$</span><div><strong>FllaMoney</strong><small>Gestão Financeira</small></div></div><h1>{title}</h1>{children}</div></main>
 }
 
+function AuthLoginFrame({ children }: { children: ReactNode }) {
+  return <main className="auth-login-shell"><section className="auth-login-editorial"><a className="auth-login-brand" href="/" aria-label="FllaMoney"><span className="auth-mark">₣</span><span><strong>Fllatech</strong><small>Financeiro</small></span></a><div className="auth-login-message"><h2>Clareza financeira para decidir com precisão.</h2><p>Centralize lançamentos, fechamentos mensais e relatórios comparativos em um ambiente seguro e direto ao ponto.</p><div className="auth-login-preview"><strong>Fechamento consolidado · sua empresa</strong><span>Relatórios e comparações em um único lugar</span><small>PDF · XLSX · CSV</small></div></div><footer>◈ Conexão protegida · Sessão criptografada</footer></section><section className="auth-login-content"><div className="auth-login-card"><div className="auth-brand auth-login-mobile-brand"><span className="auth-mark">₣</span><div><strong>Fllatech</strong><small>Financeiro</small></div></div>{children}</div></section></main>
+}
+
 function Login({ onSecondFactor, onLoggedIn }: { onSecondFactor: () => void; onLoggedIn: () => void }) {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
@@ -112,16 +122,22 @@ function Login({ onSecondFactor, onLoggedIn }: { onSecondFactor: () => void; onL
   const [busy, setBusy] = useState(false)
   const [forgot, setForgot] = useState(false)
   const [notice, setNotice] = useState('')
+  const [showPassword, setShowPassword] = useState(false)
+  const [rememberMe, setRememberMe] = useState(false)
 
   async function submit(event: FormEvent) {
     event.preventDefault()
     if (busy) return
     setBusy(true); setError('')
     try {
-      const result = await authClient.signIn.email({ email: email.trim(), password })
+      const result = await authClient.signIn.email({ email: email.trim(), password, rememberMe })
       if (result.error) { setError('E-mail ou senha inválidos.'); return }
       if ((result.data as { twoFactorRedirect?: boolean } | null)?.twoFactorRedirect) onSecondFactor()
-      else onLoggedIn()
+      else {
+        const next = new URLSearchParams(window.location.search).get('next')
+        if (next?.startsWith('/') && !next.startsWith('//')) window.history.replaceState({}, '', next)
+        onLoggedIn()
+      }
     } catch { setError('Não foi possível acessar. Tente novamente.') }
     finally { setBusy(false) }
   }
@@ -136,7 +152,7 @@ function Login({ onSecondFactor, onLoggedIn }: { onSecondFactor: () => void; onL
     finally { setBusy(false) }
   }
 
-  return <AuthFrame title="Acessar sua conta"><p>Entre com suas credenciais para continuar.</p><form onSubmit={forgot ? requestFirstAccess : submit} className="auth-form"><label>E-mail<input type="email" autoComplete="username" value={email} onChange={e => setEmail(e.target.value)} required /></label>{!forgot && <label>Senha<input type="password" autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /></label>}{error && <p className="auth-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}<button className="auth-primary" disabled={busy}>{busy ? 'Aguarde…' : forgot ? 'Enviar link de primeiro acesso' : 'Entrar'}</button><button type="button" className="auth-secondary" onClick={() => { setForgot(value => !value); setError(''); setNotice('') }}>{forgot ? 'Voltar ao login' : 'Primeiro acesso ou esqueci a senha'}</button></form></AuthFrame>
+  return <AuthLoginFrame><span className="auth-login-eyebrow">FLLAMONEY · GESTÃO FINANCEIRA</span><h1>{forgot ? 'Recuperar acesso' : 'Entrar na sua conta'}</h1><p>{forgot ? 'Informe seu e-mail para receber o link de acesso.' : 'Acesse sua gestão financeira, fechamentos e relatórios.'}</p><form onSubmit={forgot ? requestFirstAccess : submit} className="auth-form"><label>E-mail<input type="email" autoComplete="username" placeholder="voce@empresa.com.br" value={email} onChange={e => setEmail(e.target.value)} required /></label>{!forgot && <><label>Senha<div className="auth-password-field"><input type={showPassword ? 'text' : 'password'} autoComplete="current-password" value={password} onChange={e => setPassword(e.target.value)} required /><button type="button" onClick={() => setShowPassword(value => !value)} aria-label={showPassword ? 'Ocultar senha' : 'Mostrar senha'}>{showPassword ? 'Ocultar' : 'Mostrar'}</button></div></label><label className="auth-remember"><input type="checkbox" checked={rememberMe} onChange={event => setRememberMe(event.target.checked)} /> Manter sessão conectada</label></>}{error && <p className="auth-error" role="alert">{error}</p>}{notice && <p role="status">{notice}</p>}<button className="auth-primary" disabled={busy}>{busy ? 'Aguarde…' : forgot ? 'Enviar link de primeiro acesso' : 'Entrar'}</button><button type="button" className="auth-secondary" onClick={() => { setForgot(value => !value); setError(''); setNotice('') }}>{forgot ? 'Voltar ao login' : 'Primeiro acesso ou esqueci a senha'}</button></form><div className="auth-login-contract"><span>Precisa de uma conta?</span><a href="/contract">Contrate FllaMoney →</a></div></AuthLoginFrame>
 }
 
 function PasswordReset({ token }: { token: string }) {
