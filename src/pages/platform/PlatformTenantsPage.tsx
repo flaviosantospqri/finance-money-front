@@ -124,7 +124,7 @@ export function PlatformTenantsPage({ operator }: { operator: Operator }) {
     <aside className="platform-sidebar">
       <div className="platform-brand"><span><Icon name="lock" size={18} /></span><div><strong>Fllatech</strong><small>Backoffice Interno</small></div></div>
       <div className="platform-secure"><i /> ACESSO BLINDADO</div>
-      <nav aria-label="Navegação do backoffice"><a className="is-active"><Icon name="bank" size={18} /> Gestão de Tenants</a><span><Icon name="wallet" size={18} /> Assinaturas &amp; Planos <small>Indisponível</small></span><span><Icon name="file-report" size={18} /> Logs de Auditoria <small>Indisponível</small></span><span><Icon name="lock" size={18} /> Segurança &amp; IP <small>Indisponível</small></span></nav>
+      <nav aria-label="Navegação do backoffice"><a className="is-active" href="/platform/tenants"><Icon name="bank" size={18} /> Gestão de Tenants</a><a href="/platform/subscriptions"><Icon name="wallet" size={18} /> Assinaturas &amp; Planos</a><span><Icon name="file-report" size={18} /> Logs de Auditoria <small>Indisponível</small></span><span><Icon name="lock" size={18} /> Segurança &amp; IP <small>Indisponível</small></span></nav>
       <footer><i>{operator.name.split(/\s+/).map(part => part[0]).slice(0, 2).join('').toUpperCase()}</i><div><strong>{operator.name}</strong><small>{operator.email}</small></div><button onClick={() => void logout()} aria-label="Sair"><Icon name="logout" size={16} /></button></footer>
     </aside>
     <main className="platform-main">

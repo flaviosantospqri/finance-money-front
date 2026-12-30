@@ -24,6 +24,7 @@ import { ProfilePage } from './pages/profile/ProfilePage';
 import { UsersPage } from './pages/users/UsersPage';
 import { RbacPage } from './pages/users/RbacPage';
 import { PlatformTenantsPage } from './pages/platform/PlatformTenantsPage';
+import { PlatformBillingPage } from './pages/platform/PlatformBillingPage';
 import { Icon } from './components/ui/Icon';
 import { demoTransactions } from './data/demoTransactions';
 import { usePersistentState } from './lib/usePersistentState';
@@ -211,6 +212,7 @@ function App({ authUser }: { authUser: { id: string; name: string; email: string
   }
 
   if (window.location.pathname.startsWith('/platform/')) {
+    if (window.location.pathname === '/platform/subscriptions') return <PlatformBillingPage operator={{ id: authUser.id, name: authUser.name, email: authUser.email }} />;
     return <PlatformTenantsPage operator={{ id: authUser.id, name: authUser.name, email: authUser.email }} />;
   }
 

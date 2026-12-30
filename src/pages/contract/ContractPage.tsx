@@ -137,7 +137,7 @@ export function ContractPage({ user }: { user?: { id: string; email: string; nam
 
   return <main className="contract-shell">
     <section className="contract-editorial">
-      <a className="contract-brand" href="/" aria-label="FllaMoney, voltar ao login"><span className="contract-logo">₣</span><span><strong>FllaMoney</strong><small>Gestão Financeira</small></span></a>
+      <a className="contract-brand" href="/" aria-label="FllaMoney, voltar ao login"><img className="contract-logo" src="/favicon.svg" alt="" /><span><strong>FllaMoney</strong><small>Gestão Financeira</small></span></a>
       <div className="contract-editorial-copy"><span className="contract-eyebrow">FLLAMONEY · GESTÃO FINANCEIRA</span><h1>Clareza financeira para decidir com precisão.</h1><p>Centralize lançamentos, fechamentos mensais e relatórios comparativos em um ambiente seguro e direto ao ponto.</p><div className="contract-preview"><span>Fechamento consolidado · sua empresa</span><strong>PDF · XLSX · CSV</strong><small>Conexão protegida · sessão criptografada</small></div></div>
       <small className="contract-editorial-footer">Fllatech · Inteligência em Tecnologia</small>
     </section>
